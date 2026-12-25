@@ -174,14 +174,13 @@ onAuthStateChanged(firebaseAuth, (firebaseUser) => {
 	loading.set(false);
 });
 
-// Subscribe to changes in the current user's list
-let unsubscribe: (() => void) | null = null;
+// Subscribe to the open list. Not to the whole record: that also holds its owner's friends
+const listParts = { list, list_suggest: listSuggest };
+let stopList: (() => void)[] = [];
 
 currentUid.subscribe((uid) => {
-	if (unsubscribe) {
-		unsubscribe();
-		unsubscribe = null;
-	}
+	stopList.forEach((stop) => stop());
+	stopList = [];
 
 	if (!uid) {
 		list.set(null);
@@ -190,12 +189,13 @@ currentUid.subscribe((uid) => {
 	}
 
 	loadingList.set(true);
-	const docRef = getData(uid);
-	unsubscribe = onValue(docRef, (snapshot) => {
-		const data = snapshot.val();
-		// Always overwrite: a list without data must not keep showing the previous one
-		list.set(data?.list ?? null);
-		listSuggest.set(data?.list_suggest ?? null);
-		loadingList.set(false);
-	});
+	const waiting = new Set(Object.keys(listParts));
+	stopList = Object.entries(listParts).map(([part, store]) =>
+		onValue(getData(`${uid}/${part}`), (snapshot) => {
+			// Always overwrite: a list without data must not keep showing the previous one
+			store.set(snapshot.val());
+			waiting.delete(part);
+			loadingList.set(waiting.size > 0);
+		})
+	);
 });

@@ -32,6 +32,9 @@ registerHooks({
 });
 const store = await import('../src/lib/store.ts');
 
+// Everything the app may load for a person, never their whole record
+const own = (uid) =>
+	[`${uid}/friends`, `${uid}/list`, `${uid}/list_suggest`, `sharedLists/${uid}`].sort();
 const paths = () => listeners.map(({ path }) => path).sort();
 const send = (path, value) => listeners.find((listener) => listener.path === path).send(value);
 
@@ -42,9 +45,34 @@ beforeEach(() => {
 
 test('only your own data and invites are loaded', () => {
 	logIn('me');
-	assert.deepEqual(paths(), ['me', 'me/friends', 'sharedLists/me']);
+	assert.deepEqual(paths(), own('me'));
 	send('sharedLists/me', { ana: 'ana@example.com' });
 	assert.deepEqual(get(store.listInvites), { ana: 'ana@example.com' });
+});
+
+test('opening a friend’s list does not load who their friends are', () => {
+	logIn('me');
+	store.currentUid.set('ana');
+	assert.deepEqual(
+		paths().filter((path) => path.startsWith('ana')),
+		['ana/list', 'ana/list_suggest']
+	);
+});
+
+test('a list shows once both its items and suggestions are in', () => {
+	logIn('me');
+	send('me/list', { a: 'Milk' });
+	assert.equal(get(store.loadingList), true);
+	send('me/list_suggest', null);
+	assert.equal(get(store.loadingList), false);
+
+	// A list without data must not keep showing the previous one
+	store.currentUid.set('ana');
+	assert.equal(get(store.loadingList), true);
+	send('ana/list_suggest', null);
+	send('ana/list', null);
+	assert.equal(get(store.loadingList), false);
+	assert.equal(get(store.list), null);
 });
 
 test('accepting an invite adds the friend and removes only that invite', () => {
@@ -55,7 +83,8 @@ test('accepting an invite adds the friend and removes only that invite', () => {
 
 test('logging out stops every listener and leaves no data behind', () => {
 	logIn('me');
-	send('me', { list: { a: 'Milk' }, list_suggest: { Milk: { value: 'Milk', amount: 1 } } });
+	send('me/list', { a: 'Milk' });
+	send('me/list_suggest', { Milk: { value: 'Milk', amount: 1 } });
 	send('me/friends', { ana: 'ana@example.com' });
 	send('sharedLists/me', { bob: 'bob@example.com' });
 	logIn(null);
@@ -68,7 +97,7 @@ test('logging back in as the same person loads everything again', () => {
 	logIn('me');
 	logIn(null);
 	logIn('me');
-	assert.deepEqual(paths(), ['me', 'me/friends', 'sharedLists/me']);
+	assert.deepEqual(paths(), own('me'));
 });
 
 test('changing account without logging out drops the first account', () => {
@@ -76,7 +105,7 @@ test('changing account without logging out drops the first account', () => {
 	send('me/friends', { ana: 'ana@example.com' });
 	send('sharedLists/me', { bob: 'bob@example.com' });
 	logIn('you');
-	assert.deepEqual(paths(), ['sharedLists/you', 'you', 'you/friends']);
+	assert.deepEqual(paths(), own('you'));
 	assert.equal(get(store.listFriends), null);
 	assert.equal(get(store.listInvites), null);
 });
