@@ -9,7 +9,7 @@
 		const [uid, email, ...rest] = page.url.searchParams.get('friend')?.split(';') ?? [];
 		return !rest.length && uid !== $user?.uid && isValidEmail(email ?? '') ? { uid, email } : null;
 	});
-	const invites = $derived(Object.entries($listInvites?.[$user?.uid ?? ''] ?? {}));
+	const invites = $derived(Object.entries($listInvites ?? {}));
 
 	function connect() {
 		if (friend) addFriend(friend.uid, friend.email);

@@ -12,7 +12,7 @@ export const loadingList = writable(true);
 export const list = writable<Record<string, string> | null>(null);
 export const listSuggest = writable<Record<string, { value: string; amount: number }> | null>(null);
 export const listFriends = writable<Record<string, string> | null>(null);
-export const listInvites = writable<Record<string, Record<string, string>> | null>(null);
+export const listInvites = writable<Record<string, string> | null>(null);
 export const currentUid = writable<string | null>(null);
 
 // Your own list first, then every connected one, each with its own fruit
@@ -139,9 +139,9 @@ export function confirmFriend(friend: { [key: string]: string }) {
 	remove(sharedListsRef);
 }
 
-// SUbscribe into sharedLists
-function listenToSharedLists() {
-	const sharedLists = getData('sharedLists');
+// Only your own invites: the rest of sharedLists holds other people's emails
+function listenToSharedLists(uid: string) {
+	const sharedLists = getData(`sharedLists/${uid}`);
 	const unsubscribe = onValue(sharedLists, (snapshot) => {
 		listInvites.set(snapshot.val());
 	});
@@ -157,20 +157,20 @@ function listenToFriendsList(uid: string) {
 }
 
 // Listen to authentication changes
-onAuthStateChanged(firebaseAuth, async (firebaseUser) => {
+let stopListening: (() => void)[] = [];
+
+onAuthStateChanged(firebaseAuth, (firebaseUser) => {
 	loading.set(true);
-	if (firebaseUser) {
-		user.set(firebaseUser);
-		currentUid.set(firebaseUser.uid);
+	// Nothing of the previous user may stay behind
+	stopListening.forEach((stop) => stop());
+	listFriends.set(null);
+	listInvites.set(null);
 
-		// Get and Friends list
-		listenToFriendsList(firebaseUser.uid);
-
-		// Get shared lists
-		listenToSharedLists();
-	} else {
-		user.set(null);
-	}
+	user.set(firebaseUser);
+	currentUid.set(firebaseUser?.uid ?? null);
+	stopListening = firebaseUser
+		? [listenToFriendsList(firebaseUser.uid), listenToSharedLists(firebaseUser.uid)]
+		: [];
 	loading.set(false);
 });
 
@@ -183,7 +183,11 @@ currentUid.subscribe((uid) => {
 		unsubscribe = null;
 	}
 
-	if (!uid) return;
+	if (!uid) {
+		list.set(null);
+		listSuggest.set(null);
+		return;
+	}
 
 	loadingList.set(true);
 	const docRef = getData(uid);
