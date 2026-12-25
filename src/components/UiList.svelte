@@ -144,8 +144,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
-		gap: 0.6rem 0.45rem;
-		font-size: clamp(1.35rem, 5.9vw, 1.9rem);
+		margin-inline: -0.5rem;
+		font-size: clamp(1.05rem, 4.7vw, 1.3rem);
 	}
 	.stickers:empty {
 		display: none;
@@ -156,6 +156,8 @@
 	li button {
 		display: block;
 		max-width: 100%;
+		/* The space between stickers, inside the button so small stickers stay easy to tap */
+		padding: 0.25rem 0.15rem;
 		border-radius: 1rem;
 	}
 	.regular {

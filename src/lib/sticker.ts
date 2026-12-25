@@ -21,7 +21,7 @@ const SHAPES: { upTo: number; shapes: Shape[]; faces: string[]; size: number }[]
 		upTo: 5,
 		shapes: ['circle', 'oval', 'circle', 'scallop', 'arch'],
 		faces: ['wide', 'roman', 'italic'],
-		size: 1.2
+		size: 1.05
 	},
 	{
 		upTo: 12,
@@ -60,7 +60,7 @@ export function stickerFor(name: string) {
 		...pick(PALETTES),
 		shape,
 		// Half the depth of the lifted corner. Round ends lift less, or they would hide a letter.
-		corner: shape === 'oval' || shape === 'pill' || shape === 'circle' ? 2.5 : 4,
+		corner: shape === 'oval' || shape === 'pill' || shape === 'circle' ? 2 : 2.8,
 		face: pick(fit.faces),
 		print: pick(PRINTS),
 		size: fit.size,

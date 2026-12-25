@@ -46,7 +46,7 @@
 		position: relative;
 		display: inline-block;
 		max-width: 100%;
-		font-size: calc(1em * var(--size));
+		font-size: max(0.95rem, 1em * var(--size));
 		line-height: 1.05;
 		text-align: center;
 		transform: rotate(var(--tilt)) scale(calc(1 + 0.9 * var(--slap, 0)));
@@ -57,12 +57,12 @@
 	}
 
 	:global(button:focus-visible > .sticker) {
-		--ear: calc(var(--rest) * 2.2);
+		--ear: calc(var(--rest) * 1.5);
 	}
 	/* Touch screens keep :hover after a tap, which would leave a corner up */
 	@media (hover: hover) {
 		:global(button:hover > .sticker) {
-			--ear: calc(var(--rest) * 2.2);
+			--ear: calc(var(--rest) * 1.5);
 		}
 	}
 
@@ -127,7 +127,7 @@
 	/* Shapes */
 	.circle {
 		--radius: 50%;
-		--pad: 0.6em 0.55em;
+		--pad: 0.3em 0.5em;
 	}
 	.circle .front .die {
 		display: grid;
@@ -135,27 +135,27 @@
 	}
 	.oval {
 		--radius: 50%;
-		--pad: 0.72em 1.1em;
+		--pad: 0.62em 1em;
 	}
 	.pill {
 		--radius: 999px;
-		--pad: 0.55em 1em;
+		--pad: 0.5em 0.9em;
 	}
 	.leaf {
 		--radius: 1.7em 0.35em 1.7em 0.35em;
-		--pad: 0.6em 0.95em;
+		--pad: 0.52em 0.85em;
 	}
 	.arch {
 		--radius: 999px 999px 0.5em 0.5em;
-		--pad: 1.05em 1.1em 0.45em;
+		--pad: 0.8em 1em 0.4em;
 	}
 	.block {
 		--radius: 0.5em;
-		--pad: 0.55em max(0.7em, 18px);
+		--pad: 0.5em max(0.6em, 16px);
 	}
 	.scallop {
 		--radius: 0.4em;
-		--pad: 0.5em max(0.65em, 14px);
+		--pad: 0.4em max(0.55em, 12px);
 	}
 	.scallop .die {
 		--bite: 0.5em;
@@ -166,7 +166,7 @@
 	/* Lettering */
 	.wide {
 		font-family: 'Anybody', sans-serif;
-		font-stretch: 150%;
+		font-stretch: 125%;
 		font-weight: 900;
 	}
 	.narrow {
