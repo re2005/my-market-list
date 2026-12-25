@@ -1,42 +1,40 @@
 <script lang="ts">
-	import { user, listFriends, currentUid, removeFriend } from '$lib/store';
+	import { user, currentList, currentUid, removeFriend } from '$lib/store';
 	import { logout } from '$lib/auth';
 
-	function handleListChange(event: Event) {
-		currentUid.set((event.target as HTMLSelectElement).value);
+	let sureToRemove = $state('');
+
+	async function disconnect(uid: string) {
+		await removeFriend(uid);
+		currentUid.set($user!.uid);
 	}
 </script>
 
-<div class="mt-4 grid w-full grid-cols-2 gap-3 border-t border-t-gray-200 pt-6">
-	<div class="flex flex-col gap-2 text-sm">
-		<p>{$user?.email}</p>
-		<button
-			on:click={logout}
-			class="self-start rounded bg-gray-400 px-3 py-1 text-xs font-bold text-white hover:opacity-60"
-		>
-			LOGOUT
-		</button>
-	</div>
-	<div class="flex flex-col items-end gap-2">
-		<div class="flex gap-2">
-			<p>Lists connected:</p>
-			{#if $user?.uid !== $currentUid}
-				<button on:click={() => removeFriend($currentUid!)} class="color-red-400 text-xs"
-					>remove</button
-				>
+<section class="label mt-10 grid gap-3 px-6 py-4">
+	{#if $currentList?.email}
+		{@const { uid, email } = $currentList}
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			{#if sureToRemove === uid}
+				<p class="min-w-0 break-words">
+					Disconnect <b>{email}</b>? You’ll need a new link to come back.
+				</p>
+				<div class="flex gap-2">
+					<button type="button" class="btn btn-quiet" onclick={() => disconnect(uid)}>
+						Disconnect
+					</button>
+					<button type="button" class="btn" onclick={() => (sureToRemove = '')}>Keep</button>
+				</div>
+			{:else}
+				<p class="min-w-0 break-words">This is <b>{email}</b>’s list.</p>
+				<button type="button" class="link min-h-11" onclick={() => (sureToRemove = uid)}>
+					Disconnect
+				</button>
 			{/if}
 		</div>
-		<select
-			on:change={handleListChange}
-			bind:value={$currentUid}
-			class="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
-		>
-			<option value={$user?.uid}>My list</option>
-			{#if $listFriends}
-				{#each Object.keys($listFriends) as friend}
-					<option value={friend}>{$listFriends[friend]}</option>
-				{/each}
-			{/if}
-		</select>
+		<hr class="border-[#dfe6f5]" />
+	{/if}
+	<div class="flex flex-wrap items-center justify-between gap-x-4">
+		<p class="min-w-0 break-words">Logged in as <b>{$user?.email}</b></p>
+		<button type="button" class="link min-h-11" onclick={logout}>Log out</button>
 	</div>
-</div>
+</section>

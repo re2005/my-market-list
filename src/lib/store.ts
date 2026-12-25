@@ -1,35 +1,43 @@
-import { get as storeGet, writable } from 'svelte/store';
-import { get, onValue, ref, child, push, set, remove } from 'firebase/database';
+import { derived, get as storeGet, writable } from 'svelte/store';
+import { onValue, ref, child, push, set, remove } from 'firebase/database';
 import { onAuthStateChanged } from 'firebase/auth';
 import { firebaseDatabase, firebaseAuth } from '$lib/firebase';
+import { FRUITS } from '$lib/fruits';
 
 import type { User } from 'firebase/auth';
 
 export const user = writable<User | null>(null);
 export const loading = writable(true);
 export const loadingList = writable(true);
-export const list = writable([]);
-export const listSuggest = writable<Record<string, { value: string; amount: number }>>({});
-export const listFriends = writable(null);
-export const listInvites = writable(null);
+export const list = writable<Record<string, string> | null>(null);
+export const listSuggest = writable<Record<string, { value: string; amount: number }> | null>(null);
+export const listFriends = writable<Record<string, string> | null>(null);
+export const listInvites = writable<Record<string, Record<string, string>> | null>(null);
 export const currentUid = writable<string | null>(null);
+
+// Your own list first, then every connected one, each with its own fruit
+export const lists = derived([user, listFriends], ([$user, $listFriends]) =>
+	$user
+		? [
+				{ uid: $user.uid, email: null, fruit: FRUITS[0] },
+				...Object.entries($listFriends ?? {}).map(([uid, email], i) => ({
+					uid,
+					email,
+					fruit: FRUITS[1 + (i % (FRUITS.length - 1))]
+				}))
+			]
+		: []
+);
+export const currentList = derived([lists, currentUid], ([$lists, $currentUid]) =>
+	$lists.find(({ uid }) => uid === $currentUid)
+);
 
 function getData(uuid: string) {
 	return ref(firebaseDatabase, uuid);
 }
 
 const getTotalSuggestAmount = (suggest: string) => {
-	let current;
-	if (
-		!storeGet(listSuggest) ||
-		!storeGet(listSuggest)[suggest] ||
-		!storeGet(listSuggest)[suggest].amount
-	) {
-		current = 1;
-	} else {
-		current = storeGet(listSuggest)[suggest].amount + 1;
-	}
-	return current;
+	return (storeGet(listSuggest)?.[suggest]?.amount ?? 0) + 1;
 };
 
 // Functions to interact with Firebase
@@ -48,13 +56,11 @@ export const addItem = async (item: string) => {
 			amount: getTotalSuggestAmount(item)
 		});
 	} catch (error) {
-		console.log(error);
-	} finally {
-		console.log('Item added', item);
+		console.error('Error adding item:', error);
 	}
 };
 
-export const removeItem = async (item: any, fromList: any) => {
+export const removeItem = async (item: string, fromList: 'list' | 'list_suggest') => {
 	const uid = storeGet(currentUid);
 	if (!uid) return;
 	const docRef = getData(uid);
@@ -63,6 +69,15 @@ export const removeItem = async (item: any, fromList: any) => {
 		await remove(listRef);
 	} catch (error) {
 		console.error('Error removing item:', error);
+	}
+};
+
+// Puts a removed item back exactly where it was
+export const restoreItem = async (uid: string, key: string, value: string) => {
+	try {
+		await set(child(getData(uid), `list/${key}`), value);
+	} catch (error) {
+		console.error('Error restoring item:', error);
 	}
 };
 
@@ -110,7 +125,6 @@ export const addFriend = async (uid: string, email: string) => {
 };
 
 export function confirmFriend(friend: { [key: string]: string }) {
-	console.log('confirmFriend', friend);
 	const ownerUser = storeGet(user);
 	if (!ownerUser || !friend) return;
 
@@ -175,10 +189,9 @@ currentUid.subscribe((uid) => {
 	const docRef = getData(uid);
 	unsubscribe = onValue(docRef, (snapshot) => {
 		const data = snapshot.val();
-		if (data) {
-			list.set(data.list);
-			listSuggest.set(data.list_suggest);
-		}
+		// Always overwrite: a list without data must not keep showing the previous one
+		list.set(data?.list ?? null);
+		listSuggest.set(data?.list_suggest ?? null);
 		loadingList.set(false);
 	});
 });

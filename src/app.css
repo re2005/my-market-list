@@ -2,29 +2,138 @@
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
-:root {
-	--green-1: #79ca08;
-	--green-2: #12d8a5;
-	--gray: #4a4a4a;
+/* Registered so the sticker corner can lift smoothly on hover */
+@property --ear {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
 }
+
+:root {
+	/* --sky and --sky-ink follow the fruit on screen, see UiFruit.svelte */
+	--sky: #bfe3ff;
+	--sky-ink: #0b2e6b;
+	--ink: #10204a;
+	--blue: #0a4fc4;
+	--blue-deep: #073a94;
+	--red: #c20d26;
+}
+
 html {
 	height: 100%;
+	background: var(--sky);
+	transition: background-color 0.6s;
+	-webkit-tap-highlight-color: transparent;
 }
 
-html * {
-	font-family: 'Dosis', Arial, sans-serif;
-	font-weight: 500;
-}
 body {
-	height: 100%;
-	color: var(--gray);
-	background: white;
+	min-height: 100%;
+	font-family: 'Sansita', 'Trebuchet MS', sans-serif;
+	font-size: 1.0625rem;
+	line-height: 1.4;
+	color: var(--ink);
 }
 
-.green-gradient-bg {
-	background: linear-gradient(to left, var(--green-1), var(--green-2));
+:focus-visible {
+	outline: 3px solid var(--blue);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 2px #fff;
 }
 
-.hover\:green-gradient-bg:hover {
-	background: linear-gradient(to left, var(--green-1), var(--green-2));
+@layer components {
+	/* A blank die-cut label: the paper every bit of interface is printed on */
+	.label {
+		background: #fff;
+		border-radius: 1.75rem;
+		filter: drop-shadow(0 2px 2px rgb(20 10 40 / 0.3));
+	}
+
+	/* A scalloped paper edge, --bite wide. A border image, because Safari misplaces tiled gradients. */
+	.scalloped {
+		border: var(--bite) solid transparent;
+		border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='%23fff'%3E%3Ccircle cx='50' cy='50' r='50'/%3E%3Ccircle cx='150' cy='50' r='50'/%3E%3Ccircle cx='250' cy='50' r='50'/%3E%3Ccircle cx='50' cy='150' r='50'/%3E%3Ccircle cx='250' cy='150' r='50'/%3E%3Ccircle cx='50' cy='250' r='50'/%3E%3Ccircle cx='150' cy='250' r='50'/%3E%3Ccircle cx='250' cy='250' r='50'/%3E%3C/svg%3E")
+			100 / var(--bite) round;
+		background: linear-gradient(#fff 0 0) center / calc(100% - var(--bite)) calc(100% - var(--bite))
+			no-repeat border-box;
+	}
+
+	/* The same label with a scalloped edge */
+	.label-scallop {
+		--bite: 22px;
+		@apply scalloped;
+		padding: 0.75rem 0.5rem;
+		filter: drop-shadow(0 3px 3px rgb(20 10 40 / 0.3));
+	}
+
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		min-height: 2.75rem;
+		padding: 0.5rem 1.25rem;
+		border-radius: 999px;
+		font-weight: 700;
+		color: #fff;
+		background: var(--blue);
+		transition: background-color 0.15s;
+	}
+	.btn:active {
+		transform: scale(0.96);
+	}
+
+	.btn-quiet {
+		color: var(--blue);
+		background: #fff;
+		box-shadow: inset 0 0 0 2px var(--blue);
+	}
+	/* Only with a real pointer: touch screens keep :hover after a tap */
+	@media (hover: hover) {
+		.btn:hover {
+			background: var(--blue-deep);
+		}
+		.btn-quiet:hover {
+			background: #e5eeff;
+		}
+	}
+
+	.link {
+		font-weight: 700;
+		color: var(--blue);
+		text-decoration: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 3px;
+	}
+	.link:hover {
+		color: var(--blue-deep);
+	}
+
+	.field {
+		display: block;
+		width: 100%;
+		margin-top: 0.25rem;
+		padding: 0.7rem 0.9rem;
+		border: 2px solid var(--ink);
+		border-radius: 0.9rem;
+		background: #fff;
+		color: var(--ink);
+	}
+	.field::placeholder {
+		color: #5d6785;
+	}
+
+	.error {
+		font-weight: 700;
+		color: var(--red);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
 }

@@ -1,88 +1,77 @@
 <script lang="ts">
-	import IconClose from '@components/icons/icon-close.svelte'; // Adjust the path as needed
-	import { writable } from 'svelte/store';
-	import { removeItem } from '$lib/store'; // Replace with your store or context
+	import { removeItem } from '$lib/store';
+	import IconClose from './icons/icon-close.svelte';
+	import UiSticker from './UiSticker.svelte';
 
-	export let suggestsList: Record<string, { value: string; amount: number }> | null = null;
-	export let item: string = '';
-	export let onAddItem: (suggest: string) => void;
+	let {
+		suggestsList,
+		item,
+		onAddItem
+	}: {
+		suggestsList: Record<string, { value: string; amount: number }> | null;
+		item: string;
+		onAddItem: (suggest: string) => void;
+	} = $props();
 
-	let suggests = writable<string[]>([]);
-	let sureToRemove = writable<string[]>([]);
+	let sureToRemove = $state('');
 
-	// Reactive block to filter suggestions whenever `item` or `suggestsList` changes
-	$: {
-		if (item && item.length >= 2) {
-			const query = item.toLowerCase();
-			const filteredSuggests = suggestsList
-				? Object.keys(suggestsList)
-						.filter(
-							(suggestKey) => suggestsList[suggestKey] && suggestKey.toLowerCase().includes(query)
-						)
-						.sort((a, b) => suggestsList[b].amount - suggestsList[a].amount)
-						.map((suggestKey) => suggestsList[suggestKey].value)
-				: [];
-			suggests.set(filteredSuggests);
-		} else {
-			suggests.set([]);
-		}
-	}
-
-	const addItem = (suggest: string) => {
-		onAddItem(suggest);
-	};
+	const suggests = $derived.by(() => {
+		const query = item.trim().toLowerCase();
+		if (query.length < 2) return [];
+		return Object.values(suggestsList ?? {})
+			.filter(({ value }) => value?.toLowerCase().includes(query))
+			.sort((a, b) => b.amount - a.amount)
+			.map(({ value }) => value);
+	});
 </script>
 
-<div class="absolute top-14 flex w-full justify-center">
-	{#if $suggests.length !== 0}
-		<ul
-			class="left-10 right-10 top-14 flex max-h-[184px] w-full flex-col gap-2 overflow-scroll rounded-2xl border bg-gray-50 px-2 py-1 pb-6 shadow md:w-[430px]"
-		>
-			{#each $suggests as suggest, index}
-				<li class="flex items-center justify-between gap-5 rounded-xl px-3 py-1 hover:bg-green-100">
-					<button on:click={() => addItem(suggest)} class="flex flex-1 pl-1 text-left">
-						{suggest}
+{#if suggests.length}
+	<!-- The backing sheet: stickers you used before, ready to peel off and use again -->
+	<ul class="label sheet" aria-label="Used before">
+		{#each suggests as suggest (suggest)}
+			<li class="flex min-h-14 items-center gap-2">
+				{#if sureToRemove === suggest}
+					<p class="min-w-0 flex-1 truncate pl-2">Forget {suggest}?</p>
+					<button
+						type="button"
+						class="btn btn-quiet px-4"
+						onclick={() => removeItem(suggest, 'list_suggest')}>Forget</button
+					>
+					<button type="button" class="btn px-4" onclick={() => (sureToRemove = '')}>Keep</button>
+				{:else}
+					<button
+						type="button"
+						class="min-w-0 flex-1 rounded-xl p-1 text-left text-[1.1rem]"
+						aria-label="Add {suggest}"
+						onclick={() => onAddItem(suggest)}
+					>
+						<UiSticker name={suggest} />
 					</button>
-					<button on:click={() => sureToRemove.set([suggest])} class="hover:opacity-80">
-						<IconClose classes="h-5 w-5 text-red-400" />
+					<button
+						type="button"
+						class="grid h-11 w-11 flex-none place-items-center rounded-full text-[#5d6785] hover:bg-[#e5eeff]"
+						aria-label="Forget {suggest}"
+						onclick={() => (sureToRemove = suggest)}
+					>
+						<IconClose classes="h-5 w-5" />
 					</button>
-					{#if $sureToRemove.includes(suggest)}
-						<div class="fade-in flex gap-3 text-xs">
-							<button
-								on:click={() => removeItem(suggest, 'list_suggest')}
-								class="text-green-600 hover:opacity-80"
-							>
-								confirm
-							</button>
-							<button
-								on:click={() => sureToRemove.update((n) => n.filter((item) => item !== suggest))}
-								class="text-gray-500">cancel</button
-							>
-						</div>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-		<div class="gradient-bg pointer-events-none absolute bottom-0 h-10 w-[99.6%] rounded-xl"></div>
-	{/if}
-</div>
+				{/if}
+			</li>
+		{/each}
+	</ul>
+{/if}
 
 <style>
-	.gradient-bg {
-		background: linear-gradient(180deg, transparent 30%, #f6f6f6 100%);
-	}
-	.fade-in {
-		animation: fadeIn 0.15s ease-out;
-	}
-
-	@keyframes fadeIn {
-		from {
-			opacity: 0;
-			max-width: 0;
-		}
-		to {
-			opacity: 1;
-			max-width: 100px;
-		}
+	.sheet {
+		position: absolute;
+		inset: calc(100% + 0.5rem) 0 auto;
+		max-height: min(19rem, 45dvh);
+		padding: 0.5rem 0.75rem;
+		overflow-y: auto;
+		/* Waxed paper with the cutting grid showing through */
+		background:
+			linear-gradient(#d5dcee 0 0) 0 0 / 1px 100% no-repeat,
+			repeating-linear-gradient(#0000 0 27px, #dfe6f5 27px 28px),
+			repeating-linear-gradient(90deg, #fff 0 27px, #dfe6f5 27px 28px);
 	}
 </style>

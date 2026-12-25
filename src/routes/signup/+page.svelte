@@ -1,15 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { user } from '$lib/store';
 	import UiSignUp from '@components/UiSignUp.svelte';
 
-	user.subscribe((value) => {
-		if (value) {
-			goto('/');
-		}
+	$effect(() => {
+		if ($user) goto(`/${page.url.search}`);
 	});
 </script>
 
-<section class="flex justify-center gap-4 lg:gap-10">
-	<UiSignUp />
-</section>
+<UiSignUp />

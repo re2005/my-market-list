@@ -1,10 +1,11 @@
 <script lang="ts">
 	import '../app.css';
 	import UiFooter from '@components/UiFooter.svelte';
+	import UiFruit from '@components/UiFruit.svelte';
 	import UiHeader from '@components/UiHeader.svelte';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, type Snippet } from 'svelte';
 
-	let { children, data } = $props<{ children: unknown; data: { buildNumber: string | null } }>();
+	let { children, data } = $props<{ children: Snippet; data: { buildNumber: string | null } }>();
 	const buildNumber = $derived.by(() => data?.buildNumber ?? null);
 
 	let refreshInterval: ReturnType<typeof setInterval> | undefined;
@@ -74,22 +75,21 @@
 </script>
 
 <svelte:head>
+	<title>My Market List</title>
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 	<link
-		href="https://fonts.googleapis.com/css2?family=Dosis:wght@500;700&display=swap"
+		href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,700..900&family=Sansita:ital,wght@0,400;0,700;0,900;1,900&display=swap"
 		rel="stylesheet"
 	/>
 </svelte:head>
 
-<div class="flex min-h-screen flex-col">
-	<a href="/">
-		<UiHeader />
-	</a>
-	<div class="container mx-auto my-4 mt-10 max-w-md md:mt-14">
+<UiFruit />
+<!-- Clipped because stickers in mid-air reach past the edge and would widen the page -->
+<div class="relative flex min-h-dvh flex-col overflow-x-clip">
+	<UiHeader />
+	<main class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4">
 		{@render children()}
-	</div>
-	<div class="mt-auto">
-		<UiFooter {buildNumber} />
-	</div>
+	</main>
+	<UiFooter {buildNumber} />
 </div>
