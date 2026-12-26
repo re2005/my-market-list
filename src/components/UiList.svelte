@@ -145,7 +145,7 @@
 		align-items: center;
 		justify-content: center;
 		margin-inline: -0.5rem;
-		font-size: clamp(1.05rem, 4.7vw, 1.3rem);
+		font-size: clamp(0.95rem, 4.2vw, 1.1rem);
 	}
 	.stickers:empty {
 		display: none;
@@ -157,7 +157,7 @@
 		display: block;
 		max-width: 100%;
 		/* The space between stickers, inside the button so small stickers stay easy to tap */
-		padding: 0.25rem 0.15rem;
+		padding: 0.2rem 0.1rem;
 		border-radius: 1rem;
 	}
 	.regular {

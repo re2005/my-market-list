@@ -60,11 +60,12 @@ export function stickerFor(name: string) {
 		...pick(PALETTES),
 		shape,
 		// Half the depth of the lifted corner. Round ends lift less, or they would hide a letter.
-		corner: shape === 'oval' || shape === 'pill' || shape === 'circle' ? 2 : 2.8,
+		corner: shape === 'oval' || shape === 'pill' || shape === 'circle' ? 1.6 : 1.9,
 		face: pick(fit.faces),
 		print: pick(PRINTS),
 		size: fit.size,
-		tilt: (roll() % 70) / 10 - 3.5
+		// Long stickers tilt less, or their ends would run into the rows around them
+		tilt: ((roll() % 70) / 10 - 3.5) * (fit.size < 1 ? 0.5 : 1)
 	};
 }
 

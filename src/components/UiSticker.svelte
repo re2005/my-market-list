@@ -46,7 +46,7 @@
 		position: relative;
 		display: inline-block;
 		max-width: 100%;
-		font-size: max(0.95rem, 1em * var(--size));
+		font-size: max(0.875rem, 1em * var(--size));
 		line-height: 1.05;
 		text-align: center;
 		transform: rotate(var(--tilt)) scale(calc(1 + 0.9 * var(--slap, 0)));
@@ -127,7 +127,7 @@
 	/* Shapes */
 	.circle {
 		--radius: 50%;
-		--pad: 0.3em 0.5em;
+		--pad: 0.2em 0.52em;
 	}
 	.circle .front .die {
 		display: grid;
@@ -135,27 +135,27 @@
 	}
 	.oval {
 		--radius: 50%;
-		--pad: 0.62em 1em;
+		--pad: 0.5em 0.85em;
 	}
 	.pill {
 		--radius: 999px;
-		--pad: 0.5em 0.9em;
+		--pad: 0.42em 0.75em;
 	}
 	.leaf {
 		--radius: 1.7em 0.35em 1.7em 0.35em;
-		--pad: 0.52em 0.85em;
+		--pad: 0.44em 0.7em;
 	}
 	.arch {
 		--radius: 999px 999px 0.5em 0.5em;
-		--pad: 0.8em 1em 0.4em;
+		--pad: 0.62em 0.9em 0.32em;
 	}
 	.block {
 		--radius: 0.5em;
-		--pad: 0.5em max(0.6em, 16px);
+		--pad: 0.42em max(0.6em, 13px);
 	}
 	.scallop {
 		--radius: 0.4em;
-		--pad: 0.4em max(0.55em, 12px);
+		--pad: 0.36em max(0.5em, 11px);
 	}
 	.scallop .die {
 		--bite: 0.5em;
@@ -168,6 +168,10 @@
 		font-family: 'Anybody', sans-serif;
 		font-stretch: 125%;
 		font-weight: 900;
+	}
+	/* A wide word would make a circle twice as tall as its row */
+	.circle.wide {
+		font-stretch: 100%;
 	}
 	.narrow {
 		font-family: 'Anybody', sans-serif;
