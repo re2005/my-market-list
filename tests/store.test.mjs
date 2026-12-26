@@ -12,7 +12,7 @@ globalThis.fakeFirebase = {
 	firebaseDatabase: {},
 	ref: (_, path) => path,
 	child: (parent, path) => `${parent}/${path}`,
-	push: (parent) => `${parent}/new`,
+	push: (parent) => Object.assign(new String(`${parent}/new`), { key: 'new' }),
 	set: async (path, value) => void (writes[path] = value),
 	remove: async (path) => void (writes[path] = null),
 	onValue: (path, callback) => {
@@ -34,7 +34,10 @@ const store = await import('../src/lib/store.ts');
 
 // Everything the app may load for a person, never their whole record
 const own = (uid) =>
-	[`${uid}/friends`, `${uid}/list`, `${uid}/list_suggest`, `sharedLists/${uid}`].sort();
+	['friends', 'list', 'list_suggest', 'lists']
+		.map((part) => `${uid}/${part}`)
+		.concat(`sharedLists/${uid}`)
+		.sort();
 const paths = () => listeners.map(({ path }) => path).sort();
 const send = (path, value) => listeners.find((listener) => listener.path === path).send(value);
 
@@ -75,6 +78,52 @@ test('a list shows once both its items and suggestions are in', () => {
 	assert.equal(get(store.list), null);
 });
 
+test('a new list opens right away and keeps its items to itself', async () => {
+	logIn('me');
+	await store.createList('BBQ');
+	assert.deepEqual(writes, { 'me/lists/new': { name: 'BBQ' } });
+	assert.equal(get(store.currentUid), 'me/lists/new');
+
+	// Your suggestions work here too, but friends can read those, so nothing is added to them
+	assert.ok(paths().includes('me/lists/new/list'));
+	assert.ok(paths().includes('me/list_suggest'));
+	writes = {};
+	await store.addItem('Ribs');
+	assert.deepEqual(writes, { 'me/lists/new/list/new': 'Ribs' });
+	writes = {};
+	await store.removeItem('Milk', 'list_suggest');
+	assert.deepEqual(writes, { 'me/list_suggest/Milk': null });
+});
+
+test('friends keep their fruit when you make a list', () => {
+	logIn('me');
+	send('me/friends', { ana: 'ana@example.com' });
+	const fruitOfAna = () => get(store.lists).find(({ uid }) => uid === 'ana').fruit;
+	const before = fruitOfAna();
+	send('me/lists', { a: { name: 'BBQ' } });
+	assert.equal(fruitOfAna(), before);
+	assert.deepEqual(
+		get(store.lists).map(({ uid }) => uid),
+		['me', 'me/lists/a', 'ana']
+	);
+});
+
+test('a deleted list closes, and a main list cannot be deleted', async () => {
+	logIn('me');
+	send('me/lists', { a: { name: 'BBQ' } });
+	store.currentUid.set('me/lists/a');
+	// Friends arriving say nothing about your own lists
+	send('me/friends', null);
+	assert.equal(get(store.currentUid), 'me/lists/a');
+
+	await store.deleteList('me');
+	assert.deepEqual(writes, {});
+	await store.deleteList('me/lists/a');
+	assert.deepEqual(writes, { 'me/lists/a': null });
+	send('me/lists', null);
+	assert.equal(get(store.currentUid), 'me');
+});
+
 test('accepting an invite adds the friend and removes only that invite', () => {
 	logIn('me');
 	store.confirmFriend({ ana: 'ana@example.com' });
@@ -87,9 +136,18 @@ test('logging out stops every listener and leaves no data behind', () => {
 	send('me/list_suggest', { Milk: { value: 'Milk', amount: 1 } });
 	send('me/friends', { ana: 'ana@example.com' });
 	send('sharedLists/me', { bob: 'bob@example.com' });
+	send('me/lists', { a: { name: 'BBQ' } });
 	logIn(null);
 	assert.deepEqual(paths(), []);
-	for (const name of ['user', 'currentUid', 'list', 'listSuggest', 'listFriends', 'listInvites'])
+	for (const name of [
+		'user',
+		'currentUid',
+		'list',
+		'listSuggest',
+		'listFriends',
+		'listInvites',
+		'extraLists'
+	])
 		assert.equal(get(store[name]), null, name);
 });
 
