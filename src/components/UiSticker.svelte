@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { imageUrl } from '$lib/drawing';
 	import { PEEL_ANGLE, peelReach, stickerFor } from '$lib/sticker';
 
-	let { name }: { name: string } = $props();
+	let { name, drawing }: { name: string; drawing?: Promise<string | null> } = $props();
 
 	const sticker = $derived(stickerFor(name));
 	const edge = $derived(sticker.shape === 'scallop' ? 'scalloped' : '');
@@ -30,8 +31,16 @@
 	style:--rest={reach ? sticker.corner / reach : 0}
 >
 	<span class="turn front">
-		<span class="unturn die {edge}"><span class="face"><span class="name">{name}</span></span></span
-		>
+		<span class="unturn die {edge}">
+			<span class="face">
+				{#await drawing}
+					{#if drawing}<span class="drawing pending"></span>{/if}
+				{:then svg}
+					{#if svg}<img class="drawing" src={imageUrl(svg)} alt="" />{/if}
+				{/await}
+				<span class="name">{name}</span>
+			</span>
+		</span>
 	</span>
 	<span class="lift" aria-hidden="true">
 		<span class="turn flap"><span class="unturn die {edge}"></span></span>
@@ -109,8 +118,10 @@
 	.face {
 		position: relative;
 		isolation: isolate;
-		display: grid;
-		place-items: center;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.2em;
 		height: 100%;
 		padding: var(--pad);
 		overflow: hidden;
@@ -118,8 +129,31 @@
 		color: var(--fg);
 		background: var(--bg);
 	}
+	/* On white paper, so a red strawberry also shows on a red sticker. Taller than the lettering
+	   without making the sticker taller. */
+	.drawing {
+		flex: none;
+		width: 1.65em;
+		height: 1.65em;
+		margin-block: -0.4em;
+		margin-left: -0.55em;
+		padding: 0.12em;
+		border-radius: 50%;
+		background: #fff;
+	}
+	.drawing + .name {
+		text-align: left;
+	}
+	.pending {
+		animation: pending 1s ease-in-out infinite alternate;
+	}
+	@keyframes pending {
+		to {
+			opacity: 0.45;
+		}
+	}
 	.name {
-		max-width: 100%;
+		min-width: 0;
 		text-wrap: balance;
 		overflow-wrap: anywhere;
 	}
@@ -133,9 +167,21 @@
 		display: grid;
 		aspect-ratio: 1;
 	}
+	.circle .face {
+		flex-direction: column;
+		gap: 0;
+	}
+	.circle .drawing {
+		width: 1.5em;
+		height: 1.5em;
+		margin: -0.45em 0 0;
+	}
 	.oval {
 		--radius: 50%;
 		--pad: 0.5em 0.85em;
+	}
+	.oval .drawing {
+		margin-left: -0.25em;
 	}
 	.pill {
 		--radius: 999px;

@@ -1,3 +1,4 @@
+import { env } from '$env/dynamic/private';
 import type { LayoutServerLoad } from './$types';
 
 const getBuildIdentifier = () =>
@@ -10,6 +11,7 @@ console.log('Build identifier:', getBuildIdentifier());
 
 export const load: LayoutServerLoad = () => {
 	return {
-		buildNumber: getBuildIdentifier()
+		buildNumber: getBuildIdentifier(),
+		canDraw: Boolean(env.ANTHROPIC_API_KEY)
 	};
 };

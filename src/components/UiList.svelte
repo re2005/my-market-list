@@ -3,6 +3,8 @@
 	import { flip } from 'svelte/animate';
 	import { cubicIn } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { page } from '$app/state';
+	import { drawingFor } from '$lib/drawings';
 	import {
 		addItem,
 		currentUid,
@@ -100,7 +102,12 @@
 						aria-label="Remove {value}"
 						onclick={(event) => onPeel(event, key, value)}
 					>
-						<UiSticker name={value} />
+						<UiSticker
+							name={value}
+							drawing={page.data.canDraw && $currentUid
+								? drawingFor($currentUid, value)
+								: undefined}
+						/>
 					</button>
 				</li>
 			{/each}
