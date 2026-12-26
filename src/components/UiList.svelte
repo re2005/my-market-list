@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
 	import { flip } from 'svelte/animate';
-	import { cubicIn } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { scale } from 'svelte/transition';
 	import { page } from '$app/state';
+	import { imageUrl } from '$lib/drawing';
 	import { drawingFor } from '$lib/drawings';
 	import {
 		addItem,
@@ -26,9 +27,9 @@
 	);
 
 	let listElement: HTMLUListElement | undefined = $state();
-	let peeled: { uid: string; key: string; value: string; twins: number } | null = $state(null);
-	let peeledTimer: ReturnType<typeof setTimeout> | undefined;
-	onDestroy(() => clearTimeout(peeledTimer));
+	let removed: { uid: string; key: string; value: string; twins: number } | null = $state(null);
+	let removedTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(removedTimer));
 
 	// Other items on the list with the same name
 	const twinsOf = (key: string, value: string) =>
@@ -36,43 +37,18 @@
 
 	// Once the item is added again, undo would put a second one on the list
 	$effect(() => {
-		if (!peeled || $loadingList || peeled.uid !== $currentUid) return;
-		if (twinsOf(peeled.key, peeled.value) > peeled.twins) peeled = null;
-	});
-
-	// Stickers go on one by one when a list opens, and at once when you add one
-	let openUid: string | null = null;
-	$effect(() => {
-		const uid = $loadingList ? null : $currentUid;
-		tick().then(() => (openUid = uid));
+		if (!removed || $loadingList || removed.uid !== $currentUid) return;
+		if (twinsOf(removed.key, removed.value) > removed.twins) removed = null;
 	});
 
 	const ms = (duration: number) => (prefersReducedMotion.current ? 0 : duration);
 
-	function slap(_node: Element, { index }: { index: number }) {
-		return {
-			delay: ms(openUid === $currentUid ? 0 : 250 + Math.min(index, 14) * 45),
-			duration: ms(280),
-			easing: cubicIn,
-			css: (t: number, u: number) => `--slap: ${u}; opacity: ${Math.min(1, t * 2.5)}`
-		};
-	}
-
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- Svelte always passes the node
-	function peel(_node: Element) {
-		return {
-			duration: ms(520),
-			css: (_t: number, u: number) =>
-				`--gone: ${Math.min(1, u * 1.25)}; opacity: ${Math.min(1, (1 - u) * 3)}; z-index: 1`
-		};
-	}
-
-	async function onPeel(event: MouseEvent, key: string, value: string) {
+	async function onRemove(event: MouseEvent, key: string, value: string) {
 		const byKeyboard = event.detail === 0;
 		const index = items.findIndex(([itemKey]) => itemKey === key);
-		clearTimeout(peeledTimer);
-		peeled = { uid: $currentUid!, key, value, twins: twinsOf(key, value) };
-		peeledTimer = setTimeout(() => (peeled = null), 6000);
+		clearTimeout(removedTimer);
+		removed = { uid: $currentUid!, key, value, twins: twinsOf(key, value) };
+		removedTimer = setTimeout(() => (removed = null), 6000);
 		navigator.vibrate?.(12);
 		removeItem(key, 'list');
 
@@ -86,37 +62,44 @@
 	}
 
 	function undo() {
-		if (peeled) restoreItem(peeled.uid, peeled.key, peeled.value);
-		peeled = null;
+		if (removed) restoreItem(removed.uid, removed.key, removed.value);
+		removed = null;
 	}
 </script>
 
 {#key $currentUid}
 	{#if !$loadingList}
-		<ul bind:this={listElement} class="stickers" aria-label="Items">
-			{#each items as [key, value], index (key)}
-				<li in:slap|global={{ index }} out:peel animate:flip={{ duration: ms(320) }}>
+		<ul bind:this={listElement} class="products" aria-label="Items">
+			{#each items as [key, value] (key)}
+				{@const drawing =
+					page.data.canDraw && $currentUid ? drawingFor($currentUid, value) : undefined}
+				<li
+					transition:scale={{ duration: ms(200), start: 0.6 }}
+					animate:flip={{ duration: ms(320) }}
+				>
 					<button
 						type="button"
 						data-key={key}
 						aria-label="Remove {value}"
-						onclick={(event) => onPeel(event, key, value)}
+						onclick={(event) => onRemove(event, key, value)}
 					>
-						<UiSticker
-							name={value}
-							drawing={page.data.canDraw && $currentUid
-								? drawingFor($currentUid, value)
-								: undefined}
-						/>
+						{#await drawing}
+							<span class="drawing" class:pending={drawing}></span>
+						{:then svg}
+							{#if svg}
+								<img class="drawing" src={imageUrl(svg)} alt="" />
+							{:else}
+								<span class="drawing initial" aria-hidden="true">{[...value.trim()][0]}</span>
+							{/if}
+						{/await}
+						<span class="name">{value}</span>
 					</button>
 				</li>
 			{/each}
 		</ul>
 
 		{#if items.length}
-			<p class="label mx-auto px-4 py-1.5 text-center text-sm">
-				Got it? Tap a sticker to peel it off.
-			</p>
+			<p class="label mx-auto px-4 py-1.5 text-center text-sm">Got it? Tap an item to remove it.</p>
 		{:else}
 			<section class="label-scallop mx-auto w-full max-w-md text-center">
 				<h2 class="text-3xl font-black leading-tight">Nothing on this list</h2>
@@ -147,35 +130,74 @@
 {/key}
 
 <div role="status" class="toast">
-	{#if peeled}
+	{#if removed}
 		<div class="label flex max-w-full items-center gap-3 py-1.5 pl-5 pr-1.5">
-			<p class="min-w-0 truncate">Removed <b>{peeled.value}</b></p>
+			<p class="min-w-0 truncate">Removed <b>{removed.value}</b></p>
 			<button type="button" class="btn flex-none" onclick={undo}>Undo</button>
 		</div>
 	{/if}
 </div>
 
 <style>
-	.stickers {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: center;
+	/* White, so an orange or a carrot does not disappear into the fruit behind it */
+	.products {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr));
+		row-gap: 0.25rem;
 		margin-inline: -0.5rem;
-		font-size: clamp(0.95rem, 4.2vw, 1.1rem);
+		padding: 0.5rem;
+		border-radius: 1.25rem;
+		background: #fff;
 	}
-	.stickers:empty {
+	.products:empty {
 		display: none;
 	}
-	li {
-		max-width: 100%;
-	}
 	li button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 100%;
+		height: 100%;
+		padding: 0.25rem 2px;
+		border-radius: 0.75rem;
+		font:
+			500 0.8125rem/1.2 system-ui,
+			sans-serif;
+		text-align: center;
+	}
+	/* Touch screens keep :hover after a tap */
+	@media (hover: hover) {
+		li button:hover {
+			background: #e5eeff;
+		}
+	}
+	.drawing {
 		display: block;
+		width: 4.5rem;
+		height: 4.5rem;
+		margin-bottom: 0.125rem;
+	}
+	.initial {
+		display: grid;
+		place-items: center;
+		font-size: 2.75rem;
+		font-weight: 700;
+	}
+	.pending {
+		border-radius: 50%;
+		background: #e5eeff;
+		animation: pending 1s ease-in-out infinite alternate;
+	}
+	@keyframes pending {
+		to {
+			opacity: 0.4;
+		}
+	}
+	.name {
 		max-width: 100%;
-		/* The space between stickers, inside the button so small stickers stay easy to tap */
-		padding: 0.2rem 0.1rem;
-		border-radius: 1rem;
+		hyphens: auto;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
 	}
 	.regular {
 		border-radius: 1rem;
