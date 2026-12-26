@@ -51,11 +51,13 @@ async function load(uid: string, path: string, name: string) {
 	return drawn;
 }
 
+const pathOf = (uid: string, name: string) => `${uid}/drawings/${drawingKey(name)}`;
+
 // Drawings are kept next to the list, so everyone who shares it sees the same ones.
 // A failed one is tried again after a reload.
 export function drawingFor(uid: string, name: string) {
 	if (name.length > MAX_NAME) return undefined;
-	const path = `${uid}/drawings/${drawingKey(name)}`;
+	const path = pathOf(uid, name);
 	if (!drawings.has(path)) {
 		drawings.set(
 			path,
@@ -64,6 +66,19 @@ export function drawingFor(uid: string, name: string) {
 				return null;
 			})
 		);
+	}
+	return drawings.get(path);
+}
+
+// The drawing if there is one, without making a new one
+export async function savedDrawing(uid: string, name: string) {
+	if (name.length > MAX_NAME) return null;
+	const path = pathOf(uid, name);
+	if (!drawings.has(path)) {
+		const saved = await get(ref(firebaseDatabase, path)).catch(() => null);
+		const svg: string | undefined = saved?.val();
+		if (!svg) return null;
+		drawings.set(path, Promise.resolve(svg));
 	}
 	return drawings.get(path);
 }
