@@ -2,7 +2,7 @@
 	import IconClose from './icons/icon-close.svelte';
 	import IconShare from './icons/icon-share.svelte';
 	import IconWhatsapp from './icons/icon-whatsapp.svelte';
-	import { user } from '$lib/store';
+	import { currentList, user } from '$lib/store';
 
 	let dialog: HTMLDialogElement;
 	let qrCodeElement: HTMLElement;
@@ -47,6 +47,11 @@
 		<div>
 			<h2 id="share-title" class="text-3xl font-black leading-tight">Share my list</h2>
 			<p class="mt-1 text-balance">Let someone scan this, or send them the link.</p>
+			{#if $currentList?.name}
+				<p class="mt-1 text-balance">
+					This shares “My list”. <b>{$currentList.name}</b> stays private.
+				</p>
+			{/if}
 		</div>
 		<div bind:this={qrCodeElement} class="h-[220px] w-[220px]"></div>
 		<a href={whatsappUrl} target="_blank" rel="noopener noreferrer" class="btn">

@@ -4,7 +4,11 @@ import { test } from 'node:test';
 
 const { rules } = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url)));
 const DATA = {
-	ana: { friends: { bob: 'bob@example.com' }, list: { a: 'Milk' }, list_suggest: {} },
+	ana: {
+		friends: { bob: 'bob@example.com' },
+		list: { a: 'Milk' },
+		lists: { bbq: { name: 'BBQ' } }
+	},
 	bob: { friends: { ana: 'ana@example.com' } },
 	// Eve added Ana on her own side, but Ana never accepted
 	eve: { friends: { ana: 'ana@example.com' } }
@@ -45,6 +49,11 @@ test('a list is open to its owner and the friends the owner accepted, nobody els
 	assert.deepEqual(allowed('ana/list'), both);
 	assert.deepEqual(allowed('ana/list/a'), both);
 	assert.deepEqual(allowed('ana/list_suggest/Milk'), both);
+});
+
+test('an extra list is only for the person who made it', () => {
+	assert.deepEqual(allowed('ana/lists'), ['ana read', 'ana write']);
+	assert.deepEqual(allowed('ana/lists/bbq/list/a'), ['ana read', 'ana write']);
 });
 
 test('nobody else can see or change who your friends are', () => {

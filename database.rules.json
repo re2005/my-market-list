@@ -9,6 +9,10 @@
 				".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())",
 				".write": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())"
 			},
+			"lists": {
+				".read": "auth != null && auth.uid === $user_id",
+				".write": "auth != null && auth.uid === $user_id"
+			},
 			"list_suggest": {
 				".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())",
 				".write": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())"
