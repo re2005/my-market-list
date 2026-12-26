@@ -3,10 +3,13 @@
 	import UiFooter from '@components/UiFooter.svelte';
 	import UiFruit from '@components/UiFruit.svelte';
 	import UiHeader from '@components/UiHeader.svelte';
+	import { page } from '$app/state';
 	import { onDestroy, onMount, type Snippet } from 'svelte';
 
 	let { children, data } = $props<{ children: Snippet; data: { buildNumber: string | null } }>();
 	const buildNumber = $derived.by(() => data?.buildNumber ?? null);
+	const description = 'A simple app to manage and organize your market lists.';
+	const preview = $derived(`${page.url.origin}/og.png`);
 
 	let refreshInterval: ReturnType<typeof setInterval> | undefined;
 	let registrationUpdateInterval: ReturnType<typeof setInterval> | undefined;
@@ -76,6 +79,18 @@
 
 <svelte:head>
 	<title>My Market List</title>
+	<meta name="description" content={description} />
+	<meta property="og:title" content="My Market List" />
+	<meta property="og:description" content={description} />
+	<meta property="og:type" content="website" />
+	<meta property="og:url" content={page.url.href} />
+	<meta property="og:image" content={preview} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="My Market List" />
+	<meta name="twitter:description" content={description} />
+	<meta name="twitter:image" content={preview} />
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 	<link
