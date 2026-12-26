@@ -78,7 +78,7 @@ beforeEach(() => {
 	env.VITE_FIREBASE_DATABASE_URL = 'https://example.firebaseio.com';
 	library = {};
 	asked = [];
-	named = (name) => message(PRODUCTS[name] ?? name.toLowerCase());
+	named = (name) => message(`<product>${PRODUCTS[name] ?? name.toLowerCase()}</product>`);
 	drawn = () => message(SVG);
 });
 
@@ -115,6 +115,13 @@ test('the server key can also be the name of its file', async (t) => {
 test('stores names under the key the app looks for', async () => {
 	await draw('Pão', { language: 'pt' });
 	assert.equal(library[`library/names/pt/${drawingKey('Pão')}`], 'bread');
+});
+
+test('takes the final answer when Claude thinks out loud', async () => {
+	named = () =>
+		message('<product>flank steak</product>\n\nWait, more precise: <product>Bavette</product>');
+	assert.equal((await draw('Bavette')).status, 200);
+	assert.equal(library['library/names/en/bavette'], 'bavette');
 });
 
 test('a removed icon is drawn again', async () => {
