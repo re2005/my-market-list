@@ -42,7 +42,7 @@ const draw = async (name, token = 'good') => {
 };
 
 beforeEach(() => {
-	env.ANTHROPIC_API_KEY = 'test';
+	env.CLAUDE_KEY = 'test';
 	asked = [];
 	answer = () => message(SVG);
 });
@@ -58,7 +58,7 @@ test('never spends credit without a login, a key or a usable name', async () => 
 	assert.equal((await draw('Milk', 'forged')).status, 401);
 	for (const name of [undefined, 7, '', '  ', 'a'.repeat(81)])
 		assert.equal((await draw(name)).status, 400);
-	delete env.ANTHROPIC_API_KEY;
+	delete env.CLAUDE_KEY;
 	assert.equal((await draw('Milk')).status, 503);
 	assert.deepEqual(asked, []);
 });

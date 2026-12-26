@@ -8,7 +8,9 @@ const PROMPT = `You draw the small picture on a produce sticker in a shopping li
 
 Reply with one SVG and nothing else:
 - viewBox="0 0 64 64", no width or height, transparent background
-- the product on its own, centred and filling the frame, with the one or two features that make it recognisable at 24 pixels wide
+- the product on its own, centred and filling a circle that touches the edges of the frame, with nothing in the corners
+- its real shape, and the one or two features that tell it apart from similar products at 24 pixels wide
+- it is printed on white paper, so give anything white or pale a clearly darker outline and shading
 - 4 to 12 flat, rounded, bold shapes in 3 to 6 strong natural colours, with a simple highlight or shade
 - no text, letters, logos, gradients, filters, styles, scripts, links or animation
 
@@ -30,7 +32,7 @@ async function isLoggedIn(idToken: string | undefined, fetch: typeof globalThis.
 
 // shortcut: no limit per person, add one if people you do not know start signing up
 export const POST: RequestHandler = async ({ request, fetch }) => {
-	if (!env.ANTHROPIC_API_KEY) error(503, 'Drawing is not set up');
+	if (!env.CLAUDE_KEY) error(503, 'Drawing is not set up');
 
 	const idToken = request.headers.get('authorization')?.replace(/^Bearer /, '');
 	if (!(await isLoggedIn(idToken, fetch))) error(401, 'Log in first');
@@ -38,7 +40,7 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
 	const { name } = await request.json().catch(() => ({}));
 	if (typeof name !== 'string' || !name.trim() || name.length > MAX_NAME) error(400, 'Bad name');
 
-	const claude = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 60_000 });
+	const claude = new Anthropic({ apiKey: env.CLAUDE_KEY, timeout: 60_000 });
 	const reply = await claude.messages
 		.create({
 			model: 'claude-haiku-5-5',

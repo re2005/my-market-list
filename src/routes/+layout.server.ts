@@ -12,6 +12,6 @@ console.log('Build identifier:', getBuildIdentifier());
 export const load: LayoutServerLoad = () => {
 	return {
 		buildNumber: getBuildIdentifier(),
-		canDraw: Boolean(env.ANTHROPIC_API_KEY)
+		canDraw: Boolean(env.CLAUDE_KEY)
 	};
 };
