@@ -202,7 +202,31 @@ test('the app still opens when the browser keeps nothing', (t) => {
 	t.after(() => delete globalThis.localStorage);
 	logIn('me');
 	assert.equal(get(store.currentUid), 'me');
+	send('me/friends', null);
+	send('me/lists', null);
+	send('joined/me', null);
 	assert.equal(get(store.loading), false);
+});
+
+test('the remembered list stays put until friends and shared lists are in', (t) => {
+	const saved = new Map([['last-list/me', 'ana']]);
+	globalThis.localStorage = {
+		getItem: (key) => saved.get(key) ?? null,
+		setItem: (key, value) => saved.set(key, value)
+	};
+	t.after(() => delete globalThis.localStorage);
+
+	logIn('me');
+	assert.equal(get(store.loading), true);
+	assert.equal(get(store.currentUid), 'ana');
+	send('me/lists', { bbq: { name: 'BBQ' } });
+	send('joined/me', null);
+	assert.equal(get(store.currentUid), 'ana');
+	assert.equal(get(store.loading), true);
+	send('me/friends', { ana: 'ana@example.com' });
+	assert.equal(get(store.loading), false);
+	assert.equal(get(store.currentUid), 'ana');
+	assert.equal(get(store.currentList)?.uid, 'ana');
 });
 
 const me = 'a'.repeat(28);

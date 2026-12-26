@@ -265,31 +265,51 @@ function listenToSharedLists(uid: string) {
 	return unsubscribe;
 }
 
+let listsWaiting = 0;
+const listsArrived = () => {
+	if (listsWaiting && --listsWaiting === 0) loading.set(false);
+};
+
 function listenToFriendsList(uid: string) {
 	const friendsRef = getData(`${uid}/friends`);
+	let first = true;
 	const unsubscribe = onValue(friendsRef, (snapshot) => {
 		listFriends.set(snapshot.val());
 		// The open list is gone when that person is no longer connected
 		if (!isExtra(storeGet(currentUid)!) && !storeGet(currentList)) currentUid.set(uid);
+		if (first) {
+			first = false;
+			listsArrived();
+		}
 	});
 	return unsubscribe;
 }
 
 function listenToExtraLists(uid: string) {
+	let first = true;
 	return onValue(getData(`${uid}/lists`), (snapshot) => {
 		extraLists.set(snapshot.val());
 		// The open list can be deleted on another phone
 		const open = storeGet(currentUid);
 		if (open?.startsWith(`${uid}/lists/`) && !storeGet(currentList)) currentUid.set(uid);
+		if (first) {
+			first = false;
+			listsArrived();
+		}
 	});
 }
 
 function listenToJoinedLists(uid: string) {
+	let first = true;
 	return onValue(getData(`joined/${uid}`), (snapshot) => {
 		joinedLists.set(snapshot.val());
 		const open = storeGet(currentUid);
 		if (open && isExtra(open) && !open.startsWith(`${uid}/`) && !storeGet(currentList))
 			currentUid.set(uid);
+		if (first) {
+			first = false;
+			listsArrived();
+		}
 	});
 }
 
@@ -318,12 +338,13 @@ onAuthStateChanged(firebaseAuth, (firebaseUser) => {
 
 	user.set(firebaseUser);
 	currentUid.set(firebaseUser && (lastList(firebaseUser.uid) ?? firebaseUser.uid));
+	listsWaiting = firebaseUser ? 3 : 0;
 	stopListening = firebaseUser
 		? [listenToFriendsList, listenToExtraLists, listenToJoinedLists, listenToSharedLists].map(
 				(listen) => listen(firebaseUser.uid)
 			)
 		: [];
-	loading.set(false);
+	if (!firebaseUser) loading.set(false);
 });
 
 // Subscribe to the open list. Not to the whole record: that also holds its owner's friends
