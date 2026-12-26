@@ -20,7 +20,8 @@ globalThis.fakeFirebase = {
 		listeners.push(listener);
 		return () => (listeners = listeners.filter((other) => other !== listener));
 	},
-	onAuthStateChanged: (_, callback) => (logIn = (uid) => callback(uid ? { uid } : null))
+	onAuthStateChanged: (_, callback) =>
+		(logIn = (uid) => callback(uid ? { uid, email: `${uid}@example.com` } : null))
 };
 const stub = `data:text/javascript,export const { ${Object.keys(globalThis.fakeFirebase)} } = globalThis.fakeFirebase`;
 registerHooks({
@@ -36,7 +37,7 @@ const store = await import('../src/lib/store.ts');
 const own = (uid) =>
 	['friends', 'list', 'list_suggest', 'lists']
 		.map((part) => `${uid}/${part}`)
-		.concat(`sharedLists/${uid}`)
+		.concat(`sharedLists/${uid}`, `joined/${uid}`)
 		.sort();
 const paths = () => listeners.map(({ path }) => path).sort();
 const send = (path, value) => listeners.find((listener) => listener.path === path).send(value);
@@ -146,7 +147,8 @@ test('logging out stops every listener and leaves no data behind', () => {
 		'listSuggest',
 		'listFriends',
 		'listInvites',
-		'extraLists'
+		'extraLists',
+		'joinedLists'
 	])
 		assert.equal(get(store[name]), null, name);
 });
@@ -201,4 +203,75 @@ test('the app still opens when the browser keeps nothing', (t) => {
 	logIn('me');
 	assert.equal(get(store.currentUid), 'me');
 	assert.equal(get(store.loading), false);
+});
+
+const me = 'a'.repeat(28);
+const ana = 'b'.repeat(28);
+
+test('connecting to a shared extra list asks for that list, not the main one', async () => {
+	logIn(me);
+	await store.addFriend(`${ana}/lists/bbq`, 'ana@example.com');
+	assert.deepEqual(writes, { [`${ana}/lists/bbq/invites/${me}`]: `${me}@example.com` });
+});
+
+test('accepting an extra-list invite grants that list only', () => {
+	logIn(me);
+	send(`${me}/lists`, { bbq: { name: 'BBQ' } });
+	store.confirmListInvite('bbq', ana, 'ana@example.com');
+	assert.deepEqual(writes, {
+		[`${me}/lists/bbq/friends/${ana}`]: 'ana@example.com',
+		[`joined/${ana}/${me}/bbq`]: 'BBQ',
+		[`${me}/lists/bbq/invites/${ana}`]: null
+	});
+});
+
+test('a shared extra list shows up and uses your own suggestions', () => {
+	logIn(me);
+	send(`joined/${me}`, { [ana]: { bbq: 'BBQ' } });
+	assert.deepEqual(
+		get(store.lists).map(({ uid, name }) => ({ uid, name })),
+		[
+			{ uid: me, name: null },
+			{ uid: `${ana}/lists/bbq`, name: 'BBQ' }
+		]
+	);
+	store.currentUid.set(`${ana}/lists/bbq`);
+	assert.ok(paths().includes(`${ana}/lists/bbq/list`));
+	assert.ok(paths().includes(`${me}/list_suggest`));
+	assert.equal(paths().includes(`${ana}/list_suggest`), false);
+});
+
+test('removing a guest from an extra list drops it on their side too', async () => {
+	logIn(me);
+	send(`${me}/lists`, { bbq: { name: 'BBQ', friends: { [ana]: 'ana@example.com' } } });
+	await store.removeListGuest('bbq', ana);
+	assert.deepEqual(writes, {
+		[`${me}/lists/bbq/friends/${ana}`]: null,
+		[`joined/${ana}/${me}/bbq`]: null
+	});
+});
+
+test('disconnecting a friend removes both sides of the link', async () => {
+	logIn(me);
+	await store.removeFriend(ana);
+	assert.deepEqual(writes, { [`${me}/friends/${ana}`]: null, [`${ana}/friends/${me}`]: null });
+});
+
+test('leaving a shared extra list drops it for you and for the owner', async () => {
+	logIn(me);
+	await store.leaveList(`${ana}/lists/bbq`);
+	assert.deepEqual(writes, {
+		[`joined/${me}/${ana}/bbq`]: null,
+		[`${ana}/lists/bbq/friends/${me}`]: null
+	});
+});
+
+test('a shared extra list stays open until the owner takes it away', () => {
+	logIn(me);
+	send(`joined/${me}`, { [ana]: { bbq: 'BBQ' } });
+	store.currentUid.set(`${ana}/lists/bbq`);
+	send(`${me}/lists`, { other: { name: 'Other' } });
+	assert.equal(get(store.currentUid), `${ana}/lists/bbq`);
+	send(`joined/${me}`, null);
+	assert.equal(get(store.currentUid), me);
 });

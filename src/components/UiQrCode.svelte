@@ -2,18 +2,23 @@
 	import IconClose from './icons/icon-close.svelte';
 	import IconShare from './icons/icon-share.svelte';
 	import IconWhatsapp from './icons/icon-whatsapp.svelte';
-	import { currentList, user } from '$lib/store';
+	import { currentList, currentUid, user } from '$lib/store';
 
 	let dialog: HTMLDialogElement;
 	let qrCodeElement: HTMLElement;
 	let shareUrl = $state('');
+	const sharingExtra = $derived(!!$currentUid?.startsWith(`${$user?.uid}/lists/`));
+	const shareName = $derived(sharingExtra ? ($currentList?.name ?? 'this list') : 'My list');
 
 	const whatsappUrl = $derived(
 		`https://wa.me/?text=${encodeURIComponent(`Here is the link to access my list: ${shareUrl}`)}`
 	);
 
 	async function shareQrCode() {
-		shareUrl = `${window.location.origin}?friend=${$user?.uid};${encodeURIComponent($user?.email as string)}`;
+		const target = sharingExtra ? $currentUid : $user?.uid;
+		shareUrl = `${window.location.origin}?friend=${encodeURIComponent(target ?? '')};${encodeURIComponent(
+			$user?.email as string
+		)}`;
 		dialog.showModal();
 
 		const { default: QRCodeStyling } = await import('qr-code-styling');
@@ -45,13 +50,8 @@
 >
 	<div class="label-scallop grid justify-items-center gap-4 text-center">
 		<div>
-			<h2 id="share-title" class="text-3xl font-black leading-tight">Share my list</h2>
+			<h2 id="share-title" class="text-3xl font-black leading-tight">Share {shareName}</h2>
 			<p class="mt-1 text-balance">Let someone scan this, or send them the link.</p>
-			{#if $currentList?.name}
-				<p class="mt-1 text-balance">
-					This shares “My list”. <b>{$currentList.name}</b> stays private.
-				</p>
-			{/if}
 		</div>
 		<div bind:this={qrCodeElement} class="h-[220px] w-[220px]"></div>
 		<a href={whatsappUrl} target="_blank" rel="noopener noreferrer" class="btn">

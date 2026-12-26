@@ -13,28 +13,50 @@ export const list = writable<Record<string, string> | null>(null);
 export const listSuggest = writable<Record<string, { value: string; amount: number }> | null>(null);
 export const listFriends = writable<Record<string, string> | null>(null);
 export const listInvites = writable<Record<string, string> | null>(null);
-export const extraLists = writable<Record<string, { name: string }> | null>(null);
-// The open list: its owner's uid, or <your uid>/lists/<id> for an extra one you made
+export const extraLists = writable<Record<
+	string,
+	{ name: string; friends?: Record<string, string>; invites?: Record<string, string> }
+> | null>(null);
+export const joinedLists = writable<Record<string, Record<string, string>> | null>(null);
+// The open list: its owner's uid, or <owner uid>/lists/<id> for an extra one
 export const currentUid = writable<string | null>(null);
 
 const isExtra = (uid: string) => uid.includes('/');
-// An extra list has no suggestions of its own, it uses those of your main list
-const suggestPath = (uid: string) => `${uid.split('/')[0]}/list_suggest`;
+const extraParts = (uid: string) => {
+	const [owner, , listId, ...rest] = uid.split('/');
+	return !rest.length && listId && isValidFirebaseUid(owner) ? { owner, listId } : null;
+};
+// An extra list has no suggestions of its own. Yours use your main list; a shared one uses yours.
+const suggestPath = (uid: string) => {
+	const owner = uid.split('/')[0];
+	const me = storeGet(user)?.uid;
+	return isExtra(uid) && me && owner !== me ? `${me}/list_suggest` : `${owner}/list_suggest`;
+};
 
-// Your own lists first, then every connected one. Extra lists take their fruit from the end, so
-// making one does not change the fruit of a friend.
+// Your own lists first, then lists shared with you, then every connected one. Extra lists take
+// their fruit from the end, so making one does not change the fruit of a friend.
 export const lists = derived(
-	[user, listFriends, extraLists],
-	([$user, $listFriends, $extraLists]) =>
+	[user, listFriends, extraLists, joinedLists],
+	([$user, $listFriends, $extraLists, $joinedLists]) =>
 		$user
 			? [
 					{ uid: $user.uid, name: null, email: null, fruit: FRUITS[0] },
-					...Object.entries($extraLists ?? {}).map(([id, { name }], i) => ({
-						uid: `${$user.uid}/lists/${id}`,
-						name: name ?? 'List',
-						email: null,
-						fruit: FRUITS[FRUITS.length - 1 - (i % (FRUITS.length - 1))]
-					})),
+					...Object.entries($extraLists ?? {})
+						.filter(([, list]) => list?.name)
+						.map(([id, { name }], i) => ({
+							uid: `${$user.uid}/lists/${id}`,
+							name: name ?? 'List',
+							email: null,
+							fruit: FRUITS[FRUITS.length - 1 - (i % (FRUITS.length - 1))]
+						})),
+					...Object.entries($joinedLists ?? {}).flatMap(([owner, lists]) =>
+						Object.entries(lists ?? {}).map(([id, name], i) => ({
+							uid: `${owner}/lists/${id}`,
+							name: name ?? 'List',
+							email: null,
+							fruit: FRUITS[FRUITS.length - 1 - (i % (FRUITS.length - 1))]
+						}))
+					),
 					...Object.entries($listFriends ?? {}).map(([uid, email], i) => ({
 						uid,
 						name: null,
@@ -115,7 +137,17 @@ export async function createList(name: string) {
 
 export const deleteList = async (uid: string) => {
 	if (!isExtra(uid)) return;
+	const extra = extraParts(uid);
+	const owner = storeGet(user)?.uid;
 	try {
+		if (extra && owner) {
+			const guests = storeGet(extraLists)?.[extra.listId]?.friends ?? {};
+			await Promise.all(
+				Object.keys(guests).map((guest) =>
+					remove(getData(`joined/${guest}/${owner}/${extra.listId}`))
+				)
+			);
+		}
 		await remove(getData(uid));
 	} catch (error) {
 		console.error('Error deleting list:', error);
@@ -135,21 +167,33 @@ export const removeFriend = async (uid: string) => {
 		return;
 	}
 	try {
-		const docRef = getData(`${ownerUid}/friends`);
-		const listRef = child(docRef, uid);
-		await remove(listRef);
+		await remove(child(getData(`${ownerUid}/friends`), uid));
+		// The other phone still has you until their side is cleared too
+		await remove(child(getData(`${uid}/friends`), ownerUid));
 	} catch (error) {
 		console.warn('Error removing friend:', error);
 	}
 };
 
 export const addFriend = async (uid: string, email: string) => {
+	const ownerUser = storeGet(user);
+	if (!ownerUser) return;
+	const extra = extraParts(uid);
+	if (extra) {
+		try {
+			await set(
+				getData(`${extra.owner}/lists/${extra.listId}/invites/${ownerUser.uid}`),
+				ownerUser.email
+			);
+		} catch (error) {
+			console.warn('Error adding friend:', error);
+		}
+		return;
+	}
 	if (!isValidFirebaseUid(uid)) {
 		console.warn('Invalid UUID');
 		return;
 	}
-	const ownerUser = storeGet(user);
-	if (!ownerUser) return;
 	try {
 		// Add to the owner's friends list
 		const docRef = getData(`${ownerUser.uid}/friends`);
@@ -162,6 +206,38 @@ export const addFriend = async (uid: string, email: string) => {
 		await set(sharedListsRef, ownerUser.email);
 	} catch (error) {
 		console.warn('Error adding friend:', error);
+	}
+};
+
+export function confirmListInvite(listId: string, guestUid: string, email: string) {
+	const ownerUser = storeGet(user);
+	const name = storeGet(extraLists)?.[listId]?.name;
+	if (!ownerUser || !name || !isValidFirebaseUid(guestUid)) return;
+	set(getData(`${ownerUser.uid}/lists/${listId}/friends/${guestUid}`), email);
+	set(getData(`joined/${guestUid}/${ownerUser.uid}/${listId}`), name);
+	remove(getData(`${ownerUser.uid}/lists/${listId}/invites/${guestUid}`));
+}
+
+export const removeListGuest = async (listId: string, guestUid: string) => {
+	const ownerUid = storeGet(user)?.uid;
+	if (!ownerUid || !isValidFirebaseUid(guestUid)) return;
+	try {
+		await remove(getData(`${ownerUid}/lists/${listId}/friends/${guestUid}`));
+		await remove(getData(`joined/${guestUid}/${ownerUid}/${listId}`));
+	} catch (error) {
+		console.warn('Error removing guest:', error);
+	}
+};
+
+export const leaveList = async (uid: string) => {
+	const me = storeGet(user)?.uid;
+	const extra = extraParts(uid);
+	if (!me || !extra) return;
+	try {
+		await remove(getData(`joined/${me}/${extra.owner}/${extra.listId}`));
+		await remove(getData(`${extra.owner}/lists/${extra.listId}/friends/${me}`));
+	} catch (error) {
+		console.warn('Error leaving list:', error);
 	}
 };
 
@@ -203,7 +279,17 @@ function listenToExtraLists(uid: string) {
 	return onValue(getData(`${uid}/lists`), (snapshot) => {
 		extraLists.set(snapshot.val());
 		// The open list can be deleted on another phone
-		if (isExtra(storeGet(currentUid)!) && !storeGet(currentList)) currentUid.set(uid);
+		const open = storeGet(currentUid);
+		if (open?.startsWith(`${uid}/lists/`) && !storeGet(currentList)) currentUid.set(uid);
+	});
+}
+
+function listenToJoinedLists(uid: string) {
+	return onValue(getData(`joined/${uid}`), (snapshot) => {
+		joinedLists.set(snapshot.val());
+		const open = storeGet(currentUid);
+		if (open && isExtra(open) && !open.startsWith(`${uid}/`) && !storeGet(currentList))
+			currentUid.set(uid);
 	});
 }
 
@@ -228,12 +314,13 @@ onAuthStateChanged(firebaseAuth, (firebaseUser) => {
 	listFriends.set(null);
 	listInvites.set(null);
 	extraLists.set(null);
+	joinedLists.set(null);
 
 	user.set(firebaseUser);
 	currentUid.set(firebaseUser && (lastList(firebaseUser.uid) ?? firebaseUser.uid));
 	stopListening = firebaseUser
-		? [listenToFriendsList, listenToExtraLists, listenToSharedLists].map((listen) =>
-				listen(firebaseUser.uid)
+		? [listenToFriendsList, listenToExtraLists, listenToJoinedLists, listenToSharedLists].map(
+				(listen) => listen(firebaseUser.uid)
 			)
 		: [];
 	loading.set(false);

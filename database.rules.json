@@ -3,7 +3,10 @@
 		"$user_id": {
 			"friends": {
 				".read": "auth != null && auth.uid === $user_id",
-				".write": "auth != null && auth.uid === $user_id"
+				".write": "auth != null && auth.uid === $user_id",
+				"$friend_id": {
+					".write": "auth != null && auth.uid === $friend_id && !newData.exists()"
+				}
 			},
 			"list": {
 				".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())",
@@ -11,7 +14,28 @@
 			},
 			"lists": {
 				".read": "auth != null && auth.uid === $user_id",
-				".write": "auth != null && auth.uid === $user_id"
+				".write": "auth != null && auth.uid === $user_id",
+				"$list_id": {
+					"name": {
+						".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/lists/' + $list_id + '/friends/' + auth.uid).exists())"
+					},
+					"list": {
+						".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/lists/' + $list_id + '/friends/' + auth.uid).exists())",
+						".write": "auth != null && (auth.uid === $user_id || root.child($user_id + '/lists/' + $list_id + '/friends/' + auth.uid).exists())"
+					},
+					"friends": {
+						".read": "auth != null && auth.uid === $user_id",
+						"$guest_id": {
+							".write": "auth != null && auth.uid === $guest_id && !newData.exists()"
+						}
+					},
+					"invites": {
+						".read": "auth != null && auth.uid === $user_id",
+						"$guest_id": {
+							".write": "auth != null && (auth.uid === $user_id || auth.uid === $guest_id)"
+						}
+					}
+				}
 			},
 			"list_suggest": {
 				".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())",
@@ -23,6 +47,16 @@
 				".read": "auth != null && auth.uid === $user_id",
 				"$inviter": {
 					".write": "auth != null && (auth.uid === $user_id || auth.uid === $inviter)"
+				}
+			}
+		},
+		"joined": {
+			"$user_id": {
+				".read": "auth != null && auth.uid === $user_id",
+				"$owner_id": {
+					"$list_id": {
+						".write": "auth != null && (auth.uid === $owner_id || (auth.uid === $user_id && !newData.exists()))"
+					}
 				}
 			}
 		},
