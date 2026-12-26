@@ -25,6 +25,15 @@ npm run dev
 npm run dev -- --open
 ```
 
+## Product icons
+
+Claude draws an icon for each product. This needs two server-side variables, in `.env` locally and in Vercel for the live site:
+
+- `CLAUDE_KEY`: a Claude API key
+- `FIREBASE_SERVICE_ACCOUNT`: the contents of a Firebase service account key file, or locally just its file name
+
+Without them the app shows first letters instead. Redeploy after changing them in Vercel. The database rules are in `database.rules.json`.
+
 ## Building
 
 To create a production version of your app:
