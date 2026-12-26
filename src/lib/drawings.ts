@@ -1,7 +1,7 @@
 import { get as storeGet } from 'svelte/store';
-import { get, ref, set, type DatabaseReference } from 'firebase/database';
+import { get, ref } from 'firebase/database';
 import { firebaseAuth, firebaseDatabase } from '$lib/firebase';
-import { MAX_NAME, drawingKey, imageUrl } from '$lib/drawing';
+import { MAX_NAME, drawingKey, iconPath, namePath } from '$lib/drawing';
 import { currentUid } from '$lib/store';
 
 const drawings = new Map<string, Promise<string | null>>();
@@ -9,76 +9,74 @@ const drawings = new Map<string, Promise<string | null>>();
 let queue: Promise<unknown> = Promise.resolve();
 let stopped = false;
 
-async function draw(saved: DatabaseReference, name: string) {
-	if (stopped) return null;
-	// Fails here, before anything is paid for, if the drawing could not be saved
-	await set(saved, '');
+const language = () => /^[a-z]{2,3}/.exec(navigator.language)?.[0] ?? 'en';
+const keyOf = (uid: string, name: string) => `${uid}/${drawingKey(name)}`;
 
+async function read(path: string): Promise<string | null> {
+	return (await get(ref(firebaseDatabase, path))).val();
+}
+
+async function fromLibrary(name: string) {
+	const product = await read(namePath(language(), name));
+	return product && read(iconPath(product));
+}
+
+async function draw(name: string) {
+	if (stopped) return null;
 	const response = await fetch('/api/drawing', {
 		method: 'POST',
 		headers: {
 			authorization: `Bearer ${await firebaseAuth.currentUser?.getIdToken()}`,
 			'content-type': 'application/json'
 		},
-		body: JSON.stringify({ name })
+		body: JSON.stringify({ name, language: language() })
 	});
-	if (!response.ok) {
-		// 502 is one failed drawing. Anything else would fail for the next one too.
-		stopped = response.status !== 502;
-		return null;
-	}
-
-	const svg = await response.text();
-	const image = new Image();
-	image.src = imageUrl(svg);
-	await image.decode(); // A broken drawing must not be saved
-	await set(saved, svg);
-	return svg;
+	if (response.ok) return response.text();
+	// 502 is one failed drawing. Anything else would fail for the next one too.
+	stopped = response.status !== 502;
+	return null;
 }
 
-async function load(uid: string, path: string, name: string) {
-	const saved = ref(firebaseDatabase, path);
-	const svg = (await get(saved)).val();
-	if (svg) return svg as string;
+async function load(uid: string, name: string) {
+	// If the library cannot be read this fails, so nothing is paid for that nobody could see
+	const svg = await fromLibrary(name);
+	if (svg) return svg;
 
 	const drawn = queue.then(() => {
-		if (storeGet(currentUid) === uid) return draw(saved, name);
+		if (storeGet(currentUid) === uid) return draw(name);
 		// The list was closed while this waited. Opening it again asks again.
-		drawings.delete(path);
+		drawings.delete(keyOf(uid, name));
 		return null;
 	});
 	queue = drawn.catch(() => {});
 	return drawn;
 }
 
-const pathOf = (uid: string, name: string) => `${uid}/drawings/${drawingKey(name)}`;
-
-// Drawings are kept next to the list, so everyone who shares it sees the same ones.
+// The icon from the shared library, made first if it is not in there yet.
 // A failed one is tried again after a reload.
 export function drawingFor(uid: string, name: string) {
 	if (name.length > MAX_NAME) return undefined;
-	const path = pathOf(uid, name);
-	if (!drawings.has(path)) {
+	const key = keyOf(uid, name);
+	if (!drawings.has(key)) {
 		drawings.set(
-			path,
-			load(uid, path, name).catch((error) => {
+			key,
+			load(uid, name).catch((error) => {
 				console.error('Error loading drawing:', error);
 				return null;
 			})
 		);
 	}
-	return drawings.get(path);
+	return drawings.get(key);
 }
 
-// The drawing if there is one, without making a new one
+// The icon if the library has it, without making a new one
 export async function savedDrawing(uid: string, name: string) {
 	if (name.length > MAX_NAME) return null;
-	const path = pathOf(uid, name);
-	if (!drawings.has(path)) {
-		const saved = await get(ref(firebaseDatabase, path)).catch(() => null);
-		const svg: string | undefined = saved?.val();
+	const key = keyOf(uid, name);
+	if (!drawings.has(key)) {
+		const svg = await fromLibrary(name).catch(() => null);
 		if (!svg) return null;
-		drawings.set(path, Promise.resolve(svg));
+		drawings.set(key, Promise.resolve(svg));
 	}
-	return drawings.get(path);
+	return drawings.get(key);
 }

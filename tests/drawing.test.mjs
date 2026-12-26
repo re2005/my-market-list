@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, verify } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
 
@@ -15,23 +16,50 @@ const { drawingKey, svgFrom } = await import('../src/lib/drawing.ts');
 const { POST } = await import('../src/routes/api/drawing/+server.ts');
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="9"/></svg>';
-let asked; // What Claude was sent
-let answer; // What Claude sends back
-globalThis.fetch = async (input, init) => {
-	const request = new Request(input, init);
-	asked.push(await request.json());
-	return answer();
-};
+const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const ACCOUNT = JSON.stringify({
+	client_email: 'server@example.com',
+	private_key: privateKey.export({ type: 'pkcs8', format: 'pem' })
+});
+const PRODUCTS = { Milk: 'milk', Leite: 'Milk\n', melk: 'milk', Pão: 'bread' };
+
+let library; // What the database holds
+let asked; // What Claude was asked: names and drawings
+let named; // What Claude answers for a name
+let drawn; // What Claude answers for a drawing
 const message = (text, stop_reason = 'end_turn') =>
 	Response.json({ type: 'message', content: [{ type: 'text', text }], stop_reason });
+
+globalThis.fetch = async (input, init) => {
+	const request = new Request(input, init);
+	const { host, pathname } = new URL(request.url);
+	if (host === 'oauth2.googleapis.com') {
+		const [head, claims, signature] = (await request.formData()).get('assertion').split('.');
+		const signed = Buffer.from(`${head}.${claims}`);
+		assert.ok(verify('RSA-SHA256', signed, publicKey, Buffer.from(signature, 'base64url')));
+		assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).iss, 'server@example.com');
+		return Response.json({ access_token: 'server', expires_in: 3600 });
+	}
+	if (host === 'example.firebaseio.com') {
+		if (request.headers.get('authorization') !== 'Bearer server' || library === null)
+			return new Response(null, { status: 401 });
+		const path = pathname.split('/').map(decodeURIComponent).join('/').slice(1, -5);
+		if (request.method === 'PUT') library[path] = await request.json();
+		return Response.json(library[path] ?? null);
+	}
+	const { model, system, messages } = await request.json();
+	const drawing = system.startsWith('You draw');
+	asked.push(`${drawing ? 'draw' : 'name'} ${messages[0].content} with ${model}`);
+	return drawing ? drawn() : named(messages[0].content);
+};
 const googleLogin = async (_url, { body }) =>
 	new Response(null, { status: JSON.parse(body).idToken === 'good' ? 200 : 400 });
 
-const draw = async (name, token = 'good') => {
+const draw = async (name, { token = 'good', language = 'en' } = {}) => {
 	const request = new Request('http://localhost/api/drawing', {
 		method: 'POST',
 		headers: token ? { authorization: `Bearer ${token}` } : {},
-		body: JSON.stringify({ name })
+		body: JSON.stringify({ name, language })
 	});
 	try {
 		const response = await POST({ request, fetch: googleLogin });
@@ -43,34 +71,92 @@ const draw = async (name, token = 'good') => {
 
 beforeEach(() => {
 	env.CLAUDE_KEY = 'test';
+	env.FIREBASE_SERVICE_ACCOUNT = ACCOUNT;
+	env.VITE_FIREBASE_DATABASE_URL = 'https://example.firebaseio.com';
+	library = {};
 	asked = [];
-	answer = () => message(SVG);
+	named = (name) => message(PRODUCTS[name] ?? name.toLowerCase());
+	drawn = () => message(SVG);
 });
 
-test('draws a product with the cheapest model', async () => {
+test('draws a product once for every language, with the cheapest model', async () => {
 	assert.deepEqual(await draw(' Milk '), { status: 200, svg: SVG });
-	assert.equal(asked[0].model, 'claude-haiku-5-5');
-	assert.equal(asked[0].messages[0].content, 'Milk');
+	assert.deepEqual(await draw('Leite', { language: 'pt' }), { status: 200, svg: SVG });
+	assert.deepEqual(await draw('melk', { language: 'nl' }), { status: 200, svg: SVG });
+	assert.deepEqual(await draw('MELK', { language: 'nl' }), { status: 200, svg: SVG });
+	assert.deepEqual(asked, [
+		'name Milk with claude-haiku-5-5',
+		'draw milk with claude-haiku-5-5',
+		'name Leite with claude-haiku-5-5',
+		'name melk with claude-haiku-5-5'
+	]);
+	assert.deepEqual(library, {
+		'library/names/en/milk': 'milk',
+		'library/names/pt/leite': 'milk',
+		'library/names/nl/melk': 'milk',
+		'library/icons/milk': SVG
+	});
 });
 
-test('never spends credit without a login, a key or a usable name', async () => {
-	assert.equal((await draw('Milk', null)).status, 401);
-	assert.equal((await draw('Milk', 'forged')).status, 401);
+test('stores names under the key the app looks for', async () => {
+	await draw('Pão', { language: 'pt' });
+	assert.equal(library[`library/names/pt/${drawingKey('Pão')}`], 'bread');
+});
+
+test('a removed icon is drawn again', async () => {
+	library['library/names/en/milk'] = 'milk';
+	assert.equal((await draw('Milk')).status, 200);
+	assert.deepEqual(asked, ['draw milk with claude-haiku-5-5']);
+});
+
+test('never spends credit without a login, the keys or a usable request', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	assert.equal((await draw('Milk', { token: null })).status, 401);
+	assert.equal((await draw('Milk', { token: 'forged' })).status, 401);
 	for (const name of [undefined, 7, '', '  ', 'a'.repeat(81)])
 		assert.equal((await draw(name)).status, 400);
-	delete env.CLAUDE_KEY;
+	for (const language of [null, '', 'EN', '../icons'])
+		assert.equal((await draw('Milk', { language })).status, 400);
+	library = null;
 	assert.equal((await draw('Milk')).status, 503);
+	for (const key of ['CLAUDE_KEY', 'FIREBASE_SERVICE_ACCOUNT']) {
+		delete env[key];
+		assert.equal((await draw('Milk')).status, 503);
+	}
 	assert.deepEqual(asked, []);
 });
 
-test('tells a failed drawing from Claude being unavailable', async (t) => {
+test('saves nothing that is not a product or a drawing', async (t) => {
 	t.mock.method(console, 'error', () => {});
-	answer = () => message('Sorry, I cannot draw that.');
+	named = () => message('Sorry, I cannot tell what this is.');
 	assert.equal((await draw('Milk')).status, 502);
-	answer = () => message(SVG, 'max_tokens');
+	named = () => message('milk', 'refusal');
 	assert.equal((await draw('Milk')).status, 502);
-	answer = () => Response.json({ type: 'error' }, { status: 401 });
+	named = () => Response.json({ type: 'error' }, { status: 401 });
 	assert.equal((await draw('Milk')).status, 503);
+	assert.deepEqual(library, {});
+
+	named = () => message('milk');
+	drawn = () => message('Sorry, I cannot draw that.');
+	assert.equal((await draw('Milk')).status, 502);
+	drawn = () => message(SVG, 'max_tokens');
+	assert.equal((await draw('Milk')).status, 502);
+	assert.deepEqual(library, { 'library/names/en/milk': 'milk' });
+});
+
+test('turns down a drawing a browser could not show', () => {
+	const svg = (inside) => svgFrom(`<svg viewBox="0 0 9 9">${inside}</svg>`);
+	assert.ok(svg('<!-- a > b --><g fill="red"><path d="M0 0"/></g><title>Fish &amp; chips</title>'));
+	for (const broken of [
+		'<path d="M0 0',
+		'<g><path d="M0 0"/>',
+		'<g></svg></g>',
+		'<path d=M0/>',
+		'<path fill="red" d="M0 0" fill="blue"/>',
+		'<title>Fish & chips</title>',
+		'<title>1 < 2</title>'
+	])
+		assert.equal(svg(broken), null, broken);
 });
 
 test('takes the drawing out of the reply and makes it a valid image', () => {
