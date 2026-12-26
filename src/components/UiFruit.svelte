@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { cubicInOut, cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import { currentList, list, lists, loadingList } from '$lib/store';
+	import { currentList, list, lists, loading, loadingList, user } from '$lib/store';
 	import { drawFruit, drawSlice, FRUITS, type Fruit } from '$lib/fruits';
 
 	// Where the top of the fruit sits when there are no lists to sit below
@@ -10,7 +10,8 @@
 	const ROLL_MS = 900;
 	const CUT_MS = 700;
 
-	const fruit = $derived($currentList?.fruit ?? FRUITS[0]);
+	// Stay blank until the open list is known, otherwise the first fruit rolls in and then away
+	const fruit = $derived($loading ? null : ($currentList?.fruit ?? ($user ? null : FRUITS[0])));
 	const count = $derived(Object.keys($list ?? {}).length);
 	const isEmpty = $derived(!!$currentList && !$loadingList && count === 0);
 
@@ -100,6 +101,11 @@
 
 	$effect(() => {
 		const next = fruit;
+		if (!next) {
+			shown = leaving = null;
+			wake();
+			return;
+		}
 		if (next !== shown) {
 			if (shown) leaving = { fruit: shown, cut };
 			direction = shown && FRUITS.indexOf(next) > FRUITS.indexOf(shown) ? -1 : 1;
@@ -134,7 +140,7 @@
 </script>
 
 <svelte:head>
-	<meta name="theme-color" content={fruit.sky} />
+	<meta name="theme-color" content={fruit?.sky ?? '#bfe3ff'} />
 </svelte:head>
 <svelte:window onscroll={wake} />
 
