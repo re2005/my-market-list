@@ -152,8 +152,21 @@ function listenToFriendsList(uid: string) {
 	const friendsRef = getData(`${uid}/friends`);
 	const unsubscribe = onValue(friendsRef, (snapshot) => {
 		listFriends.set(snapshot.val());
+		// The open list is gone when that person is no longer connected
+		if (!storeGet(currentList)) currentUid.set(uid);
 	});
 	return unsubscribe;
+}
+
+// The list each person had open last. A browser can refuse to keep it.
+function lastList(userUid: string, open?: string) {
+	const key = `last-list/${userUid}`;
+	try {
+		if (open) localStorage.setItem(key, open);
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
 }
 
 // Listen to authentication changes
@@ -167,7 +180,7 @@ onAuthStateChanged(firebaseAuth, (firebaseUser) => {
 	listInvites.set(null);
 
 	user.set(firebaseUser);
-	currentUid.set(firebaseUser?.uid ?? null);
+	currentUid.set(firebaseUser && (lastList(firebaseUser.uid) ?? firebaseUser.uid));
 	stopListening = firebaseUser
 		? [listenToFriendsList(firebaseUser.uid), listenToSharedLists(firebaseUser.uid)]
 		: [];
@@ -188,6 +201,7 @@ currentUid.subscribe((uid) => {
 		return;
 	}
 
+	lastList(storeGet(user)!.uid, uid);
 	loadingList.set(true);
 	const waiting = new Set(Object.keys(listParts));
 	stopList = Object.entries(listParts).map(([part, store]) =>

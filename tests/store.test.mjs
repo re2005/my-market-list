@@ -109,3 +109,38 @@ test('changing account without logging out drops the first account', () => {
 	assert.equal(get(store.listFriends), null);
 	assert.equal(get(store.listInvites), null);
 });
+
+test('the app opens on the list you had open last, for each person', (t) => {
+	const saved = new Map();
+	globalThis.localStorage = {
+		getItem: (key) => saved.get(key) ?? null,
+		setItem: (key, value) => saved.set(key, value)
+	};
+	t.after(() => delete globalThis.localStorage);
+
+	logIn('me');
+	send('me/friends', { ana: 'ana@example.com' });
+	store.currentUid.set('ana');
+	logIn(null);
+	logIn('you');
+	assert.equal(get(store.currentUid), 'you');
+	logIn('me');
+	assert.equal(get(store.currentUid), 'ana');
+	send('me/friends', { ana: 'ana@example.com' });
+	assert.equal(get(store.currentUid), 'ana');
+
+	// Ana is no longer connected, so there is nothing to show there
+	send('me/friends', null);
+	assert.equal(get(store.currentUid), 'me');
+});
+
+test('the app still opens when the browser keeps nothing', (t) => {
+	const refuse = () => {
+		throw new Error('SecurityError');
+	};
+	globalThis.localStorage = { getItem: refuse, setItem: refuse };
+	t.after(() => delete globalThis.localStorage);
+	logIn('me');
+	assert.equal(get(store.currentUid), 'me');
+	assert.equal(get(store.loading), false);
+});

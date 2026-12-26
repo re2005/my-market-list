@@ -161,6 +161,7 @@ test('saves nothing that is not a product or a drawing', async (t) => {
 test('turns down a drawing a browser could not show', () => {
 	const svg = (inside) => svgFrom(`<svg viewBox="0 0 9 9">${inside}</svg>`);
 	assert.ok(svg('<!-- a > b --><g fill="red"><path d="M0 0"/></g><title>Fish &amp; chips</title>'));
+	assert.ok(svg('<path fill="#fff" stroke="#A1B2C3" d="M0 0"/><use href="#leaf"/>'));
 	for (const broken of [
 		'<path d="M0 0',
 		'<g><path d="M0 0"/>',
@@ -168,7 +169,8 @@ test('turns down a drawing a browser could not show', () => {
 		'<path d=M0/>',
 		'<path fill="red" d="M0 0" fill="blue"/>',
 		'<title>Fish & chips</title>',
-		'<title>1 < 2</title>'
+		'<title>1 < 2</title>',
+		'<path fill="#B9smell" d="M0 0"/>'
 	])
 		assert.equal(svg(broken), null, broken);
 });

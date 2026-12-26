@@ -21,6 +21,8 @@ export function svgFrom(reply: string) {
 
 // One wrong character and a browser shows nothing, for everyone who uses the icon
 function isWellFormed(svg: string) {
+	// A colour that does not exist turns black
+	if (/(fill|stroke|color)="#(?!([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})")/i.test(svg)) return false;
 	const open: string[] = [];
 	let valid = true;
 	const rest = svg
