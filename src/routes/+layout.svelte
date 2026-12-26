@@ -79,13 +79,13 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 	<link
-		href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,700..900&family=Sansita:ital,wght@0,400;0,700;0,900;1,900&display=swap"
+		href="https://fonts.googleapis.com/css2?family=Sansita:ital,wght@0,400;0,700;0,900;1,900&display=swap"
 		rel="stylesheet"
 	/>
 </svelte:head>
 
 <UiFruit />
-<!-- Clipped because stickers in mid-air reach past the edge and would widen the page -->
+<!-- Clipped so that nothing in motion can widen the page -->
 <div class="relative flex min-h-dvh flex-col overflow-x-clip">
 	<UiHeader />
 	<main class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4">

@@ -2,13 +2,6 @@
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
-/* Registered so the sticker corner can lift smoothly on hover */
-@property --ear {
-	syntax: '<number>';
-	inherits: true;
-	initial-value: 0;
-}
-
 :root {
 	/* --sky and --sky-ink follow the fruit on screen, see UiFruit.svelte */
 	--sky: #bfe3ff;

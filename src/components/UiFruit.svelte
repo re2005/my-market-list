@@ -59,7 +59,7 @@
 		ctx.clearRect(0, 0, w, h);
 
 		// Scrolling first lifts the fruit until it fills the screen, then rolls it, at the exact
-		// speed of the page, so the stickers look stuck to the skin.
+		// speed of the page, so the labels look stuck to the skin.
 		const r = Math.max(h * 0.62, Math.min(w, 760) * 0.5);
 		const scroll = Math.max(0, scrollY);
 		const nav = document.getElementById('lists')?.getBoundingClientRect();
