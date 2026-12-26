@@ -34,6 +34,7 @@
 		"vite": "^5.0.3"
 	},
 	"dependencies": {
+		"@anthropic-ai/sdk": "^1.25.0",
 		"firebase": "^11.0.2",
 		"qr-code-styling": "^1.9.2"
 	},

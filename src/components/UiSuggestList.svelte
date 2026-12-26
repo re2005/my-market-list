@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { removeItem } from '$lib/store';
 	import IconClose from './icons/icon-close.svelte';
-	import UiSticker from './UiSticker.svelte';
+	import UiDrawing from './UiDrawing.svelte';
 
 	let {
 		suggestsList,
@@ -31,7 +31,6 @@
 </script>
 
 {#if suggests.length}
-	<!-- The backing sheet: stickers you used before, ready to peel off and use again -->
 	<ul class="label sheet" aria-label="Used before">
 		{#each suggests as suggest (suggest)}
 			<li class="flex min-h-14 items-center gap-2">
@@ -49,11 +48,13 @@
 				{:else}
 					<button
 						type="button"
-						class="min-w-0 flex-1 rounded-xl p-1 text-left text-[1.1rem]"
+						class="suggest"
 						aria-label="Add {suggest}"
 						onclick={() => onAddItem(suggest)}
 					>
-						<UiSticker name={suggest} />
+						<!-- Only drawings that exist: typing must not pay for everything ever bought -->
+						<UiDrawing name={suggest} savedOnly />
+						<span class="name">{suggest}</span>
 					</button>
 					<button
 						type="button"
@@ -76,10 +77,23 @@
 		max-height: min(19rem, 45dvh);
 		padding: 0.5rem 0.75rem;
 		overflow-y: auto;
-		/* Waxed paper with the cutting grid showing through */
-		background:
-			linear-gradient(#d5dcee 0 0) 0 0 / 1px 100% no-repeat,
-			repeating-linear-gradient(#0000 0 27px, #dfe6f5 27px 28px),
-			repeating-linear-gradient(90deg, #fff 0 27px, #dfe6f5 27px 28px);
+	}
+	.suggest {
+		--drawing: 3rem;
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 0.75rem;
+		min-width: 0;
+		padding: 0.25rem;
+		border-radius: 0.75rem;
+		font:
+			500 1rem/1.2 system-ui,
+			sans-serif;
+		text-align: left;
+	}
+	.name {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 </style>
