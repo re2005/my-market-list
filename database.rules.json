@@ -1,0 +1,30 @@
+{
+	"rules": {
+		"$user_id": {
+			"friends": {
+				".read": "auth != null && auth.uid === $user_id",
+				".write": "auth != null && auth.uid === $user_id"
+			},
+			"list": {
+				".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())",
+				".write": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())"
+			},
+			"list_suggest": {
+				".read": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())",
+				".write": "auth != null && (auth.uid === $user_id || root.child($user_id + '/friends/' + auth.uid).exists())"
+			}
+		},
+		"sharedLists": {
+			"$user_id": {
+				".read": "auth != null && auth.uid === $user_id",
+				"$inviter": {
+					".write": "auth != null && (auth.uid === $user_id || auth.uid === $inviter)"
+				}
+			}
+		},
+		"library": {
+			"names": { "$language": { "$name": { ".read": "auth != null" } } },
+			"icons": { "$product": { ".read": "auth != null" } }
+		}
+	}
+}

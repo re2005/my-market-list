@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, verify } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 
 const env = (globalThis.fakeEnv = {});
@@ -96,6 +99,17 @@ test('draws a product once for every language, with the cheapest model', async (
 		'library/names/nl/melk': 'milk',
 		'library/icons/milk': SVG
 	});
+});
+
+test('the server key can also be the name of its file', async (t) => {
+	const folder = mkdtempSync(join(tmpdir(), 'key-'));
+	t.after(() => rmSync(folder, { recursive: true }));
+	env.FIREBASE_SERVICE_ACCOUNT = join(folder, 'key.json');
+	const { read } = await import('../src/lib/server/library.ts?not-logged-in-yet');
+	await assert.rejects(read('library/icons/milk'), /not a key or a key file/);
+	writeFileSync(env.FIREBASE_SERVICE_ACCOUNT, ACCOUNT);
+	library['library/icons/milk'] = SVG;
+	assert.equal(await read('library/icons/milk'), SVG);
 });
 
 test('stores names under the key the app looks for', async () => {

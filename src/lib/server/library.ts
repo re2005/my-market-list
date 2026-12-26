@@ -1,4 +1,5 @@
 import { sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { env } from '$env/dynamic/private';
 
 // The server's own way into the database. The database rules do not apply to it, so it is the
@@ -10,10 +11,12 @@ async function accessToken() {
 
 	let account: { client_email: string; private_key: string };
 	try {
-		account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT!);
+		// The key itself on Vercel, the name of the key file on your own computer
+		const key = env.FIREBASE_SERVICE_ACCOUNT!;
+		account = JSON.parse(key.startsWith('{') ? key : readFileSync(key, 'utf8'));
 	} catch {
 		// The original error quotes a piece of the key, which must not end up in the logs
-		throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON');
+		throw new Error('FIREBASE_SERVICE_ACCOUNT is not a key or a key file');
 	}
 
 	const now = Math.floor(Date.now() / 1000);
