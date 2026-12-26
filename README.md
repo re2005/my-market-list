@@ -34,6 +34,10 @@ Claude draws an icon for each product. This needs two server-side variables, in 
 
 Without them the app shows first letters instead. Redeploy after changing them in Vercel. The database rules are in `database.rules.json`.
 
+## Visitor statistics
+
+Set `VITE_FIREBASE_MEASUREMENT_ID` to the measurement ID of the Firebase web app (`G-…`) to count visits with Google Analytics. Visitors are asked first, and nothing is loaded or counted without a yes.
+
 ## Building
 
 To create a production version of your app:
