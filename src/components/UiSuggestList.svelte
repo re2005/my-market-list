@@ -14,6 +14,11 @@
 	} = $props();
 
 	let sureToRemove = $state('');
+	// Typing moves on from the question
+	$effect(() => {
+		void item;
+		sureToRemove = '';
+	});
 
 	const suggests = $derived.by(() => {
 		const query = item.trim().toLowerCase();
@@ -35,7 +40,10 @@
 					<button
 						type="button"
 						class="btn btn-quiet px-4"
-						onclick={() => removeItem(suggest, 'list_suggest')}>Forget</button
+						onclick={() => {
+							removeItem(suggest, 'list_suggest');
+							sureToRemove = '';
+						}}>Forget</button
 					>
 					<button type="button" class="btn px-4" onclick={() => (sureToRemove = '')}>Keep</button>
 				{:else}

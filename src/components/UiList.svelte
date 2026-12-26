@@ -24,9 +24,19 @@
 	);
 
 	let listElement: HTMLUListElement | undefined = $state();
-	let peeled: { uid: string; key: string; value: string } | null = $state(null);
+	let peeled: { uid: string; key: string; value: string; twins: number } | null = $state(null);
 	let peeledTimer: ReturnType<typeof setTimeout> | undefined;
 	onDestroy(() => clearTimeout(peeledTimer));
+
+	// Other items on the list with the same name
+	const twinsOf = (key: string, value: string) =>
+		items.filter(([k, v]) => k !== key && v.toLowerCase() === value.toLowerCase()).length;
+
+	// Once the item is added again, undo would put a second one on the list
+	$effect(() => {
+		if (!peeled || $loadingList || peeled.uid !== $currentUid) return;
+		if (twinsOf(peeled.key, peeled.value) > peeled.twins) peeled = null;
+	});
 
 	// Stickers go on one by one when a list opens, and at once when you add one
 	let openUid: string | null = null;
@@ -59,7 +69,7 @@
 		const byKeyboard = event.detail === 0;
 		const index = items.findIndex(([itemKey]) => itemKey === key);
 		clearTimeout(peeledTimer);
-		peeled = { uid: $currentUid!, key, value };
+		peeled = { uid: $currentUid!, key, value, twins: twinsOf(key, value) };
 		peeledTimer = setTimeout(() => (peeled = null), 6000);
 		navigator.vibrate?.(12);
 		removeItem(key, 'list');
