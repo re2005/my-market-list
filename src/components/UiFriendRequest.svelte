@@ -1,49 +1,40 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { addFriend } from '$lib/store';
-	import { derived } from 'svelte/store';
+	import { addFriend, confirmFriend, listInvites, user } from '$lib/store';
 	import { isValidEmail } from '$lib/auth';
 
-	const hasFriendQuery = derived(page, ($page) => {
-		const search = $page.url.searchParams.get('friend');
-		const urlQuery = search?.replace(/\?friend=/, '').split(';') ?? [];
-		return urlQuery.length === 2 && isValidEmail(urlQuery[1]) ? urlQuery : [];
+	// Someone else's share link: ?friend=uid;email
+	const friend = $derived.by(() => {
+		const [uid, email, ...rest] = page.url.searchParams.get('friend')?.split(';') ?? [];
+		return !rest.length && uid !== $user?.uid && isValidEmail(email ?? '') ? { uid, email } : null;
 	});
+	const invites = $derived(Object.entries($listInvites ?? {}));
 
-	let isAccepted: boolean = false;
-
-	function addFriendHandler(): void {
-		if ($hasFriendQuery.length === 2) {
-			addFriend($hasFriendQuery[0], $hasFriendQuery[1]);
-			isAccepted = true;
-			goto('/');
-		}
+	function connect() {
+		if (friend) addFriend(friend.uid, friend.email);
+		goto('/');
 	}
 </script>
 
-{#if !isAccepted && $hasFriendQuery.length === 2}
-	<div class="flex w-full flex-col gap-4 rounded-2xl bg-emerald-400 p-4 text-white">
-		<p class="text-center">
-			Would you like
-			<br />
-			<strong>{$hasFriendQuery[1]}</strong>
-			<br />
-			to join this list
+{#if friend}
+	<section class="label-scallop text-center">
+		<h2 class="break-words text-2xl font-black leading-tight">Connect with {friend.email}?</h2>
+		<p class="mt-1 text-balance">
+			Their list joins yours up top. They get a request to add your list too.
 		</p>
-		<div class="flex items-center justify-center gap-6">
-			<button
-				on:click={() => goto('/')}
-				class="flex justify-center rounded border border-gray-300 p-2 font-bold text-white"
-			>
-				Ignore
-			</button>
-			<button
-				on:click={addFriendHandler}
-				class="flex justify-center rounded bg-white p-2 px-6 font-bold text-emerald-500"
-			>
-				Accept
-			</button>
+		<div class="mt-4 flex flex-wrap justify-center gap-2">
+			<button type="button" onclick={connect} class="btn">Connect</button>
+			<button type="button" onclick={() => goto('/')} class="btn btn-quiet">Not now</button>
 		</div>
-	</div>
+	</section>
 {/if}
+
+{#each invites as [uid, email] (uid)}
+	<section class="label flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+		<p class="min-w-0 break-words"><b>{email}</b> connected with your list.</p>
+		<button type="button" onclick={() => confirmFriend({ [uid]: email })} class="btn">
+			Add their list
+		</button>
+	</section>
+{/each}

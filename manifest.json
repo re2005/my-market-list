@@ -17,8 +17,8 @@
 	],
 	"start_url": "/",
 	"display": "standalone",
-	"background_color": "#ffffff",
-	"theme_color": "#ffffff",
+	"background_color": "#bfe3ff",
+	"theme_color": "#bfe3ff",
 	"description": "A simple app to manage and organize your market lists.",
 	"orientation": "portrait"
 }

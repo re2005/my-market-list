@@ -4,11 +4,11 @@
 	const shortBuild = $derived.by(() => buildNumber?.slice(0, 10) ?? null);
 </script>
 
-<footer class="flex flex-col items-center justify-center gap-2 py-5">
-	<p class="text-sm text-gray-700">
-		My Market List - Made with ❤ in Amsterdam - {currentYear}
+<footer class="flex justify-center px-4 pb-6 pt-10">
+	<p class="label px-4 py-1.5 text-center text-sm">
+		Made with ❤ in Amsterdam, {currentYear}
+		{#if shortBuild}
+			<span class="block text-xs text-[#5d6785]">Build {shortBuild}</span>
+		{/if}
 	</p>
-	{#if shortBuild}
-		<span class="text-xs text-gray-400">Build {shortBuild}</span>
-	{/if}
 </footer>

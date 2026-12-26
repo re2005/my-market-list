@@ -1,79 +1,56 @@
-<script>
+<script lang="ts">
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { confirmPasswordReset } from 'firebase/auth';
+	import { authMessage } from '$lib/auth';
 	import { firebaseAuth } from '$lib/firebase';
-	import IconLoadingCircle from '../../components/icons/icon-loading-circle.svelte';
+	import IconLoadingCircle from '@components/icons/icon-loading-circle.svelte';
+	import UiAuthLabel from '@components/UiAuthLabel.svelte';
 
-	let newPassword = '';
-	let errorMessage = '';
-	let successMessage = '';
-	let loading = false;
+	let newPassword = $state('');
+	let error = $state('');
+	let loading = $state(false);
 
-	// Get the `oobCode` from the URL query params
-	$: oobCode = $page.url.searchParams.get('oobCode');
-
-	async function resetPassword() {
-		if (!oobCode || !newPassword) {
-			errorMessage = 'Invalid reset link or missing new password.';
+	async function resetPassword(event: Event) {
+		event.preventDefault();
+		const oobCode = page.url.searchParams.get('oobCode');
+		if (!oobCode) {
+			error = 'This reset link is incomplete. Ask for a new one from the login page.';
 			return;
 		}
+		error = '';
 		loading = true;
-
 		try {
 			await confirmPasswordReset(firebaseAuth, oobCode, newPassword);
-			successMessage = 'Password reset successfully.';
-			errorMessage = '';
-
 			goto('/login');
-		} catch (error) {
-			errorMessage = 'Failed to reset password: ' + error.message;
-			successMessage = ''; // Clear success message
+		} catch (cause) {
+			error = authMessage(cause);
 		} finally {
 			loading = false;
 		}
 	}
 </script>
 
-<div class="flex flex-col justify-center">
-	<h1 class="text-2xl">Reset your password</h1>
-
-	<form on:submit|preventDefault={resetPassword}>
-		<div class="mt-10 flex flex-col gap-3">
-			<label for="password">
-				<p>New Password</p>
-				<input
-					bind:value={newPassword}
-					required
-					type="password"
-					name="New Password"
-					id="password"
-					placeholder="password"
-					autocomplete="current-password"
-					class="w-full rounded border p-3 text-black"
-				/>
-			</label>
-
-			<button
-				type="submit"
-				class="green-gradient-bg flex justify-center rounded p-2 font-bold text-white"
-			>
-				{#if loading}
-					<IconLoadingCircle color="currentColor" />
-				{:else}
-					Reset
-				{/if}
-			</button>
-		</div>
+<UiAuthLabel title="Pick a new password">
+	<form onsubmit={resetPassword} class="mt-5 grid gap-3">
+		<label>
+			<b>New password</b>
+			<input
+				bind:value={newPassword}
+				required
+				minlength="6"
+				type="password"
+				name="new-password"
+				placeholder="At least 6 characters"
+				autocomplete="new-password"
+				class="field"
+			/>
+		</label>
+		<p role="alert" class="error empty:hidden">{error}</p>
+		<button type="submit" class="btn mt-1 min-h-12 text-lg" disabled={loading}>
+			Save password
+			{#if loading}<IconLoadingCircle classes="h-5 w-5" />{/if}
+		</button>
 	</form>
-
-	<div class="mt-6">
-		{#if successMessage}
-			<p class="text-green-600">{successMessage}</p>
-		{/if}
-
-		{#if errorMessage}
-			<p class="text-red-600">{errorMessage}</p>
-		{/if}
-	</div>
-</div>
+	<p class="mt-4 text-center"><a href="/login" class="link">Back to login</a></p>
+</UiAuthLabel>
